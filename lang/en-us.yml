@@ -88,3 +88,7 @@ progress_unknown: "❔ {title}: can't check right now"
 progress_episodes_ready: episodes ready
 notify_ready: "✅ {title} is ready. Watch it in Jellyfin."
 notify_not_found: "🔍 Nothing found yet for {title}. It keeps searching and grabs it as soon as a release appears; /downloads shows where it is."
+refresh_button: 🔄 Refresh
+refreshed: Updated
+card_hint: Updates by itself.
+card_done_hint: Watch it in Jellyfin.

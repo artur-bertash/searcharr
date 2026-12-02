@@ -9,7 +9,7 @@ from bot.utils.conversation import get_add_data, update_add_data, delete_convers
 from bot.utils.formatting import prepare_response
 from bot.utils.text import translate
 from bot.utils.log import set_up_logger
-from bot.utils import tracking
+from bot.services.progress import start_card
 from bot.callbacks.base import (
     handle_navigation,
     handle_cancel,
@@ -109,7 +109,7 @@ async def handle_add_series(update, context, bot, convo, cid, i, op_flags):
             await show_what_menu(query, r, cid, i, choose_season_for_episode=(what == "p"))
             return
         if series_id:  # already in Sonarr: no folder, profile or tags to choose
-            await get_what(query, service, r, cid, i, int(series_id), what)
+            await get_what(query, service, r, cid, i, int(series_id), what, bot)
             return
     
     # Step 1: Check for root folder selection
@@ -198,7 +198,7 @@ async def handle_add_series(update, context, bot, convo, cid, i, op_flags):
             await query.answer()
             return
         update_add_data(cid, "sid", str(added["id"]))
-        await get_what(query, service, r, cid, i, added["id"], get_add_data(cid)["w"])
+        await get_what(query, service, r, cid, i, added["id"], get_add_data(cid)["w"], bot)
         return
 
     # Step 6: All data collected, add the series
@@ -272,7 +272,7 @@ async def _episodes(service, series_id, season):
     return []
 
 
-async def get_what(query, service, r, cid, i, series_id, what):
+async def get_what(query, service, r, cid, i, series_id, what, bot=None):
     """Mark what was picked as wanted and search for it. A season is one season search, so
     season packs are found; the whole series is searched season by season."""
     try:
@@ -316,10 +316,7 @@ async def get_what(query, service, r, cid, i, series_id, what):
         await query.message.reply_text(translate("unknown_error_adding", kind="series"))
         await query.answer()
         return
-    tracking.add_request(query.from_user.id, query.message.chat.id,
-                         get_add_data(cid).get("lang") or "default", "series", series_id,
-                         what, r["title"])
+    lang = get_add_data(cid).get("lang")
     delete_conversation(cid)
-    await query.message.reply_text(done + "\n" + translate("see_downloads"))
-    await query.message.delete()
-    await query.answer()
+    await query.answer(done[:200])
+    await start_card(query, bot, lang, "series", series_id, what, r["title"])

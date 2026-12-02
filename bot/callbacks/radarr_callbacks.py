@@ -9,7 +9,7 @@ from bot.utils.conversation import get_add_data, update_add_data, delete_convers
 from bot.utils.formatting import prepare_response
 from bot.utils.text import translate
 from bot.utils.log import set_up_logger
-from bot.utils import tracking
+from bot.services.progress import start_card
 from bot.callbacks.base import (
     handle_navigation,
     handle_cancel,
@@ -154,14 +154,14 @@ async def handle_add_movie(update, context, bot, convo, cid, i, op_flags):
     
     # Step 6: Handle the result
     if added:
-        # Fork: remember it, for /downloads and the "ready" message
-        if isinstance(added, dict) and added.get("id"):
-            tracking.add_request(query.from_user.id, query.message.chat.id,
-                                 get_add_data(cid).get("lang") or "default", "movie",
-                                 added["id"], "movie", r["title"])
+        # Fork: the poster message becomes the live progress of this movie
+        lang = get_add_data(cid).get("lang")
         delete_conversation(cid)
-        await query.message.reply_text(translate("added", title=r["title"]) + "\n" + translate("see_downloads"))
-        await query.message.delete()
+        if isinstance(added, dict) and added.get("id"):
+            await start_card(query, bot, lang, "movie", added["id"], "movie", r["title"])
+        else:
+            await query.message.reply_text(translate("added", title=r["title"]))
+            await query.message.delete()
     else:
         await query.message.reply_text(
             translate("unknown_error_adding", kind="movie")

@@ -7,12 +7,15 @@ import asyncio
 import time
 from datetime import datetime, timezone
 
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.error import BadRequest
+
 from bot.utils import tracking
 from bot.utils.log import set_up_logger
 from bot.utils.text import translate
 
 logger = set_up_logger("progress")
-CHECK_EVERY_S = 120
+CHECK_EVERY_S = 30
 
 
 def _left(timeleft):
@@ -106,25 +109,71 @@ def downloads_text(bot, user_id):
     return "\n".join(lines)
 
 
+def _markup(req_id, done):
+    if done:
+        return None
+    return InlineKeyboardMarkup([[InlineKeyboardButton(translate("refresh_button"),
+                                                       callback_data=f"prog^{req_id}")]])
+
+
+async def update_card(tg_bot, bot, req_id):
+    """Check a request, show it on its poster message, and say when it is ready (or once,
+    when nothing was found for a while)."""
+    req = tracking.get_request(req_id)
+    try:
+        state, line = await asyncio.to_thread(status, bot, req)
+    except Exception as e:
+        logger.error(f"Progress check of request {req_id} failed: {e}")
+        return None
+    done = state == "done"
+    text = f"{line}\n\n{translate('card_done_hint' if done else 'card_hint')}"[:1024]
+    if req["message_id"] and text != req["last_text"]:
+        try:
+            await tg_bot.edit_message_caption(chat_id=req["chat_id"], message_id=req["message_id"],
+                                              caption=text, reply_markup=_markup(req_id, done))
+        except BadRequest as e:
+            if "not modified" not in str(e).lower():
+                logger.warning(f"Could not update the message of request {req_id}: {e}")
+        tracking.update(req_id, last_text=text)
+    try:
+        if done and not req["done"]:
+            tracking.update(req_id, done=1)
+            await tg_bot.send_message(req["chat_id"], translate("notify_ready", title=_label(req)),
+                                      reply_to_message_id=req["message_id"])
+        elif state == "downloading" and not req["grabbed"]:
+            tracking.update(req_id, grabbed=1)
+        elif (state == "searching" and not req["grabbed"] and not req["not_found_told"]
+              and time.time() - req["created"] > tracking.NOT_FOUND_AFTER_S):
+            tracking.update(req_id, not_found_told=1)
+            await tg_bot.send_message(req["chat_id"], translate("notify_not_found", title=_label(req)),
+                                      reply_to_message_id=req["message_id"])
+    except Exception as e:
+        logger.error(f"Notifying about request {req_id} failed: {e}")
+    return state
+
+
+async def start_card(query, bot, lang, kind, arr_id, scope, title):
+    """After Add/Get: the poster message becomes the request's live progress."""
+    req_id = tracking.add_request(query.from_user.id, query.message.chat.id, lang or "default",
+                                  kind, arr_id, scope, title, query.message.message_id)
+    await update_card(query.get_bot(), bot, req_id)
+
+
+def refresh_handler(bot):
+    """The 🔄 button on a progress message."""
+    async def handle(update, context):
+        query = update.callback_query
+        req_id = int(query.data.split("^")[1])
+        req = tracking.get_request(req_id)
+        if req and req["user_id"] == query.from_user.id:
+            await update_card(context.bot, bot, req_id)
+        await query.answer(translate("refreshed"))
+    return handle
+
+
 async def watch(application, bot):
-    """Every couple of minutes: tell users what became ready, or what found nothing yet."""
+    """Keeps every open request's message up to date."""
     while True:
         await asyncio.sleep(CHECK_EVERY_S)
         for req in tracking.open_requests():
-            try:
-                state, _ = await asyncio.to_thread(status, bot, req)
-            except Exception as e:
-                logger.error(f"Progress check of request {req['id']} failed: {e}")
-                continue
-            try:
-                if state == "done":
-                    tracking.update(req["id"], done=1)
-                    await application.bot.send_message(req["chat_id"], translate("notify_ready", title=_label(req)))
-                elif state == "downloading" and not req["grabbed"]:
-                    tracking.update(req["id"], grabbed=1)
-                elif (state == "searching" and not req["grabbed"] and not req["not_found_told"]
-                      and time.time() - req["created"] > tracking.NOT_FOUND_AFTER_S):
-                    tracking.update(req["id"], not_found_told=1)
-                    await application.bot.send_message(req["chat_id"], translate("notify_not_found", title=_label(req)))
-            except Exception as e:
-                logger.error(f"Notifying about request {req['id']} failed: {e}")
+            await update_card(application.bot, bot, req["id"])

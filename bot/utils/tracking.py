@@ -27,15 +27,35 @@ def init_table():
             not_found_told integer default 0,
             done integer default 0
         );""")
+    # Fork: the poster message that shows the request's live progress
+    cols = {r["name"] for r in cur.execute("PRAGMA table_info(requests)").fetchall()}
+    for col, typ in (("message_id", "integer"), ("last_text", "text")):
+        if col not in cols:
+            with DBLOCK:
+                cur.execute(f"ALTER TABLE requests ADD COLUMN {col} {typ}")
     con.commit()
     con.close()
 
 
-def add_request(user_id, chat_id, lang, kind, arr_id, scope, title):
-    return execute_insert(
-        "INSERT INTO requests (user_id, chat_id, lang, kind, arr_id, scope, title, created) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (user_id, chat_id, lang, kind, arr_id, scope, title, time.time()))
+def add_request(user_id, chat_id, lang, kind, arr_id, scope, title, message_id=None):
+    """Store the request; returns its id."""
+    con, cur = get_connection()
+    with DBLOCK:
+        cur.execute(
+            "INSERT INTO requests (user_id, chat_id, lang, kind, arr_id, scope, title, created, message_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (user_id, chat_id, lang, kind, arr_id, scope, title, time.time(), message_id))
+        req_id = cur.lastrowid
+    con.commit()
+    con.close()
+    return req_id
+
+
+def get_request(req_id):
+    con, cur = get_connection()
+    row = cur.execute("SELECT * FROM requests WHERE id=?", (req_id,)).fetchone()
+    con.close()
+    return row
 
 
 def requests_of(user_id, limit=15):

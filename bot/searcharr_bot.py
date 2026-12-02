@@ -149,6 +149,8 @@ class SearcharrBot:
         register_commands(application, self)
         
         # Register the main callback handler
+        from bot.services.progress import refresh_handler
+        application.add_handler(CallbackQueryHandler(refresh_handler(self), pattern=r"^prog\^\d+$"))
         application.add_handler(CallbackQueryHandler(main_callback_handler(self)))
         
         # Add error handler if not in dev mode
