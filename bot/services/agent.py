@@ -126,7 +126,7 @@ def _system(user_id):
         f"- Movie languages: {', '.join(f'{c} ({languages.name_of(c)})' for c in languages.configured())}. "
         f"Interface languages: {', '.join(f'{c} ({label_of(c)})' for c in languages.interface_languages())}.\n"
         f"- This user is {'an admin' if authenticated(user_id) == 2 else 'not an admin'}.\n"
-        f"- Reply very briefly, in {label_of(ui)}, as plain text (no Markdown, no ** or #)."
+        f"- Reply very briefly, in {label_of(ui)}. You may use **bold** and short lists; no tables."
     )
 
 
@@ -196,6 +196,30 @@ def _call_in_text(content):
         return []
     return [{"id": f"text-{secrets.token_hex(3)}", "type": "function",
              "function": {"name": name, "arguments": json.dumps(args)}}]
+
+
+def _telegram_html(text):
+    """The model's Markdown as Telegram HTML: **bold**, *italic*, `code`, [links](url),
+    headings as bold lines, list items as bullets."""
+    import html
+    import re
+    t = html.escape(text.strip())
+    t = re.sub(r"```(?:\w+)?\n?(.*?)```", r"<pre>\1</pre>", t, flags=re.S)
+    t = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", t)
+    t = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: f"<b>{m.group(1) or m.group(2)}</b>", t)
+    t = re.sub(r"(?<![\w*])\*(?!\s)([^*\n]+?)\*(?![\w*])", r"<i>\1</i>", t)
+    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', t)
+    t = re.sub(r"^#{1,6}\s*(.+)$", r"<b>\1</b>", t, flags=re.M)
+    t = re.sub(r"^\s*[-*•]\s+", "• ", t, flags=re.M)
+    return t
+
+
+async def _send_text(tg, chat_id, text):
+    """Send a reply formatted; if Telegram refuses the markup, send it as plain text."""
+    try:
+        await tg.send_message(chat_id, _telegram_html(text)[:4000], parse_mode="HTML")
+    except BadRequest:
+        await tg.send_message(chat_id, text.strip()[:4000])
 
 
 def _compact(kind, r, ref):
@@ -300,7 +324,7 @@ class Agent:
                                **({"tool_calls": calls} if calls else {})})
             if not calls:
                 if (reply.get("content") or "").strip():
-                    await tg.send_message(chat_id, reply["content"].strip()[:4000])
+                    await _send_text(tg, chat_id, reply["content"])
                 return
             s.queue = list(calls)
         await tg.send_message(chat_id, translate("agent_busy"))

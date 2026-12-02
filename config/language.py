@@ -104,11 +104,11 @@ def translate(key, **kwargs):
     
     # Fork: the user's interface language first
     if (ui := current_ui.get()) and (t := _file(ui).get(key)) and isinstance(t, str):
-        return t.format(**kwargs)
+        return t.format(**kwargs).replace("`", "")
 
     # Try to get translation from primary language
     if t := _lang.get(key):
-        return t.format(**kwargs)
+        return t.format(**kwargs).replace("`", "")
     else:
         logger.error(f"No translation found for key [{key}]!")
         
@@ -116,6 +116,6 @@ def translate(key, **kwargs):
         if _lang.get("language_ietf") != "en-us" and _lang_default is not None:
             if t := _lang_default.get(key):
                 logger.info(f"Using default language for key [{key}]...")
-                return t.format(**kwargs)
+                return t.format(**kwargs).replace("`", "")
     
     return "(translation not found)"
