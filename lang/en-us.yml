@@ -64,7 +64,7 @@ admin_help: Since you are an admin, you can also use {commands} to manage users.
 choose_language_first: Pick the language your downloads go to first, then search again.
 language_prompt: Which language should your searches and downloads use?
 language_current: "Now: {language}"
-language_set: "Language set to {language}. Searches now go to its library."
+language_set: "Language set to {language}. Now find something with /movie <title> or /series <title>. Change it any time with /language."
 language_single: Only one language is set up, so there is nothing to choose.
 get_what: What do you want from {title}?
 whole_series_button: Whole series
@@ -92,3 +92,4 @@ refresh_button: 🔄 Refresh
 refreshed: Updated
 card_hint: Updates by itself.
 card_done_hint: Watch it in Jellyfin.
+language_after_login: Which language should your downloads be in? You can change it any time with /language.

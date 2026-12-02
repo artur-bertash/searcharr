@@ -6,6 +6,16 @@ By Todd Roberts
 https://github.com/toddrob99/searcharr
 """
 from bot.utils.auth import add_user, authenticated
+from bot.utils import languages
+from bot.commands.language import send_language_picker
+
+
+async def offer_language(message, force=False):
+    """Fork: right after login, ask which language downloads go to (changeable with /language)."""
+    if len(languages.configured()) < 2:
+        return
+    if force or not languages.get_user_language(message.from_user.id):
+        await send_language_picker(message, message.from_user.id, translate("language_after_login"))
 from bot.utils.text import strip_entities, translate
 from bot.utils.log import set_up_logger
 import settings
@@ -43,6 +53,7 @@ async def start_command(update, context, bot):
                 ),
             )
         )
+        await offer_language(update.message, force=True)
     # Check if already authenticated
     elif authenticated(update.message.from_user.id):
         await update.message.reply_text(
@@ -53,6 +64,7 @@ async def start_command(update, context, bot):
                 ),
             )
         )
+        await offer_language(update.message)
     # Check if it's a regular user authentication
     elif password == settings.searcharr_password:
         # Add user
@@ -69,6 +81,7 @@ async def start_command(update, context, bot):
                 ),
             )
         )
+        await offer_language(update.message, force=True)
     # Invalid password
     else:
         await update.message.reply_text(translate("incorrect_pw"))
