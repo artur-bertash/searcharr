@@ -25,15 +25,24 @@ def _left(timeleft):
     days, _, hms = timeleft.rpartition(".")
     h, m, _ = (int(x) for x in hms.split(":"))
     days = int(days or 0)
+    d_, h_, m_ = translate("unit_day"), translate("unit_hour"), translate("unit_min")
     if days:
-        return f"{days}d {h}h"
-    return f"{h}h {m}min" if h else f"{max(m, 1)} min"
+        return f"{days} {d_} {h} {h_}"
+    return f"{h} {h_} {m} {m_}" if h else f"{max(m, 1)} {m_}"
 
 
 def _pct(items):
     size = sum(x.get("size") or 0 for x in items)
     left = sum(x.get("sizeleft") or 0 for x in items)
     return int(100 * (size - left) / size) if size else 0
+
+
+def _downloading(title, queue):
+    """"⬇️ title: 42%, 15 min left", or "waiting for seeders" while nothing comes in."""
+    left = max((q.get("timeleft") or "" for q in queue), key=len, default="")
+    if not left:
+        return translate("progress_stalled", title=title, pct=_pct(queue))
+    return translate("progress_downloading", title=title, pct=_pct(queue), left=_left(left))
 
 
 def _aired(e):
@@ -58,8 +67,7 @@ def status(bot, req):
             return "done", translate("progress_ready", title=req["title"])
         queue = radarr.get_queue(req["arr_id"])
         if queue:
-            return "downloading", translate("progress_downloading", title=req["title"], pct=_pct(queue),
-                                            left=_left(queue[0].get("timeleft")) or "?")
+            return "downloading", _downloading(req["title"], queue)
         return "searching", translate("progress_searching", title=req["title"])
 
     sonarr = bot.service("sonarr", req["lang"])
@@ -85,8 +93,7 @@ def status(bot, req):
     queue = [q for q in sonarr.get_queue(req["arr_id"]) if q.get("episodeId") in ids]
     count = f"{have}/{len(eps)} " + translate("progress_episodes_ready") if len(eps) > 1 else ""
     if queue:
-        left = max((q.get("timeleft") or "" for q in queue), key=len, default="")
-        line = translate("progress_downloading", title=label, pct=_pct(queue), left=_left(left) or "?")
+        line = _downloading(label, queue)
         return "downloading", f"{line}{' · ' + count if count else ''}"
     line = translate("progress_searching", title=label)
     return "searching", f"{line}{' · ' + count if count and have else ''}"

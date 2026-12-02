@@ -49,7 +49,8 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "ref": {"type": "string", "description": "A ref from search"},
             "scope": {"type": "string", "description": (
-                "Series only: 'all' (whole series), 'season:N', or 'episode:S:E'. Movies: omit.")}},
+                "Series only: 'all' (whole series), 'season:N', or 'episode:S:E' (one episode, e.g. "
+                "'season 3 episode 5' is 'episode:3:5'). Movies: omit.")}},
             "required": ["ref"]}}},
     {"type": "function", "function": {
         "name": "progress",
@@ -92,8 +93,10 @@ def _system(user_id):
         "Rules:\n"
         "- Always search first, then propose the best matching candidate (title and year). Search titles in "
         "their original language when you know it.\n"
-        "- Propose one title at a time and wait for the answer. If the user says no, propose the next likely "
-        "candidate, or ask them for more detail.\n"
+        "- To check a title with the user, always call propose (it shows the poster with yes/no buttons); "
+        "never ask 'is it X?' in text. Propose one title at a time and wait for the answer. If the user says "
+        "no, propose the next likely candidate, or ask them for more detail.\n"
+        "- A title already in the library is proposed too: on yes its progress is shown.\n"
         "- For a series the user didn't narrow down, use scope 'all'. 'first season' means season:1.\n"
         "- Never claim something was added unless propose returned that it was.\n"
         "- Use progress when asked how downloads are going; delete only when asked to delete.\n"
@@ -155,6 +158,21 @@ def _chat(messages):
     raise RuntimeError("rate_limited")
 
 
+def _call_in_text(content):
+    """Some models write a tool call as plain JSON text instead of calling it; run it anyway."""
+    try:
+        args = json.loads((content or "").strip().strip("`").removeprefix("json").strip())
+    except (json.JSONDecodeError, AttributeError):
+        return []
+    if not isinstance(args, dict):
+        return []
+    name = "propose" if "ref" in args else "search" if "query" in args else None
+    if not name:
+        return []
+    return [{"id": f"text-{secrets.token_hex(3)}", "type": "function",
+             "function": {"name": name, "arguments": json.dumps(args)}}]
+
+
 def _compact(kind, r, ref):
     return {"ref": ref, "title": r.get("title"), "year": r.get("year"),
             "in_library": bool(r.get("id")),
@@ -199,7 +217,8 @@ class Agent:
                     await self._answer(context.bot, s, user, msg.chat.id, word in YES)
                     return
                 # Something else: the proposal is not confirmed, the new message continues.
-                await self._resolve(context.bot, s, "The user did not confirm and wrote something else instead.")
+                await self._resolve(context.bot, s, "The user did not confirm and wrote something else instead.",
+                                    drop_buttons=True)
                 for call in s.queue:  # the rest of that turn is dropped
                     s.messages.append({"role": "tool", "tool_call_id": call["id"],
                                        "content": "Skipped: the user wrote a new message."})
@@ -244,13 +263,14 @@ class Agent:
                     return
                 s.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
             try:
+                await tg.send_chat_action(chat_id, "typing")
                 reply = await asyncio.to_thread(
                     _chat, [{"role": "system", "content": _system(user.id)}] + s.messages)
             except Exception as e:
                 logger.error(f"Model call failed: {e}")
                 await tg.send_message(chat_id, translate("agent_busy"))
                 return
-            calls = reply.get("tool_calls") or []
+            calls = reply.get("tool_calls") or [] or _call_in_text(reply.get("content"))
             s.messages.append({"role": "assistant", "content": reply.get("content") or "",
                                **({"tool_calls": calls} if calls else {})})
             if not calls:
@@ -336,11 +356,16 @@ class Agent:
         s.pending = {"token": token, "call_id": call_id, "action": action, "kind": kind, "r": r,
                      "scope": scope, "lang": lang, "chat_id": chat_id, "message_id": m.message_id}
 
-    async def _resolve(self, tg, s, result):
-        """Close the pending proposal with this result (its card loses the buttons)."""
+    async def _resolve(self, tg, s, result, drop_buttons=False):
+        """Close the pending proposal with this result."""
         p = s.pending
         s.pending = None
         s.messages.append({"role": "tool", "tool_call_id": p["call_id"], "content": result})
+        if drop_buttons:  # left unanswered: its ✅/❌ would do nothing now
+            try:
+                await tg.edit_message_reply_markup(chat_id=p["chat_id"], message_id=p["message_id"], reply_markup=None)
+            except BadRequest:
+                pass
         return p
 
     async def _answer(self, tg, s, user, chat_id, yes):

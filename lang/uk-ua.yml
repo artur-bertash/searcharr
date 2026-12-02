@@ -108,3 +108,7 @@ agent_rejected: ❌ Не це.
 agent_expired: Це питання вже закрите. Запитайте ще раз.
 agent_busy: ШІ зараз зайнятий. Спробуйте за хвилину або скористайтеся /movie і /series.
 agent_limit: Ліміт ШІ на сьогодні вичерпано. /movie і /series працюють і далі.
+progress_stalled: "⏳ {title}: {pct}%, чекаю на роздавачів"
+unit_day: дн
+unit_hour: год
+unit_min: хв

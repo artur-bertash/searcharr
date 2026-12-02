@@ -108,3 +108,7 @@ agent_rejected: ❌ Pas celui-là.
 agent_expired: Cette question n'est plus ouverte. Redemandez.
 agent_busy: L'IA est occupée. Réessayez dans une minute, ou utilisez /movie et /series.
 agent_limit: Limite IA du jour atteinte. /movie et /series fonctionnent toujours.
+progress_stalled: "⏳ {title} : {pct} %, en attente de sources"
+unit_day: j
+unit_hour: h
+unit_min: min

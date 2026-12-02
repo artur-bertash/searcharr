@@ -110,3 +110,7 @@ agent_rejected: ❌ Not this one.
 agent_expired: This question is no longer open. Ask again.
 agent_busy: The AI is busy right now. Try again in a minute, or use /movie and /series.
 agent_limit: You've reached today's AI limit. /movie and /series still work.
+progress_stalled: "⏳ {title}: {pct}%, waiting for seeders"
+unit_day: d
+unit_hour: h
+unit_min: min
