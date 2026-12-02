@@ -156,10 +156,11 @@ tg.MainButton.onClick(async () => {
   if (!current) return;
   tg.MainButton.showProgress();
   try {
-    await api("/api/get", { method: "POST", body: JSON.stringify({ id: current.id }) });
-    tg.HapticFeedback.notificationOccurred("success");
+    tg.MainButton.setText(S.webapp_searching);
+    const res = await api("/api/get", { method: "POST", body: JSON.stringify({ id: current.id }) });
+    tg.HapticFeedback.notificationOccurred(res.message === S.webapp_added ? "success" : "warning");
     tg.MainButton.hideProgress(); tg.MainButton.hide();
-    tg.showAlert(S.webapp_added);
+    tg.showAlert(res.message);
     close(); load();
   } catch (e) { tg.MainButton.hideProgress(); tg.showAlert(e.message); }
 });

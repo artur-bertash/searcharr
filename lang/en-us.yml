@@ -133,3 +133,6 @@ webapp_more: More
 webapp_no_language: Choose your movie language in the bot first (/language).
 webapp_error: Something went wrong. Try again.
 webapp_popular_here: "🔥 Popular movies, with posters and details:"
+progress_not_found: "😕 {title}: not found on the trackers yet. It keeps looking and downloads it if a release appears."
+webapp_not_found: "Not found on the trackers yet. It keeps looking and downloads it if a release appears."
+webapp_searching: Searching…

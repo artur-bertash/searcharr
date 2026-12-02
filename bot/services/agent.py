@@ -226,6 +226,15 @@ async def _send_text(tg, chat_id, text):
         await tg.send_message(chat_id, text.strip()[:4000])
 
 
+def _outcome(found):
+    if found is False:
+        return ("Added to the list, but NOT FOUND: the trackers have no usable release yet. Tell the user it "
+                "wasn't found (don't say it's downloading); it keeps looking and downloads it if one appears.")
+    if found:
+        return "Done: found and downloading; the poster shows its progress."
+    return "Done: added and searching; the poster shows its progress."
+
+
 def _compact(kind, r, ref):
     return {"ref": ref, "title": r.get("title"), "year": r.get("year"),
             **({"title_in_user_language": r["localTitle"]} if r.get("localTitle") else {}),
@@ -518,8 +527,8 @@ class Agent:
                     min_avail=getattr(settings, "radarr_min_availability", "released"),
                     additional_data=self._additional(radarr, user))
                 movie_id = added["id"]
-            await start_card_for(*card, "movie", movie_id, "movie", r["title"])
-            return "Done: the user said yes; it was added and its progress is shown."
+            found = await start_card_for(*card, "movie", movie_id, "movie", r["title"], wait=True)
+            return _outcome(found)
         sonarr = self.bot.service("sonarr", lang)
         series_id = r.get("id")
         if not series_id:
@@ -550,8 +559,8 @@ class Agent:
             await asyncio.to_thread(sonarr.monitor_seasons, series_id, None)
             await asyncio.to_thread(sonarr.search_series, series_id)
             what = "all"
-        await start_card_for(*card, "series", series_id, what, r["title"])
-        return "Done: the user said yes; it is being downloaded and its progress is shown."
+        found = await start_card_for(*card, "series", series_id, what, r["title"], wait=True)
+        return _outcome(found)
 
     async def _delete(self, tg, user, p):
         await asyncio.to_thread(self.bot.service("radarr", p["lang"]).delete_movie, p["r"]["id"])

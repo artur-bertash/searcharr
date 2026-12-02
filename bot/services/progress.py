@@ -107,6 +107,8 @@ def downloads_text(bot, user_id):
     for req in reqs:
         try:
             state, line = status(bot, req)
+            if state == "searching" and req["not_found_told"]:
+                line = translate("progress_not_found", title=_label(req))
             if state == "done" and not req["done"]:
                 tracking.update(req["id"], done=1)
         except Exception as e:
@@ -132,6 +134,8 @@ async def update_card(tg_bot, bot, req_id):
     except Exception as e:
         logger.error(f"Progress check of request {req_id} failed: {e}")
         return None
+    if state == "searching" and req["not_found_told"]:
+        line = translate("progress_not_found", title=_label(req))
     done = state == "done"
     text = f"{line}\n\n{translate('card_done_hint' if done else 'card_hint')}"[:1024]
     if req["message_id"] and text != req["last_text"]:
@@ -159,10 +163,50 @@ async def update_card(tg_bot, bot, req_id):
     return state
 
 
-async def start_card_for(tg_bot, bot, user_id, chat_id, message_id, lang, kind, arr_id, scope, title):
-    """A poster message (message_id) becomes the request's live progress."""
+SEARCHES = {"MoviesSearch", "SeriesSearch", "SeasonSearch", "EpisodeSearch"}
+
+
+def _first_search(bot, req):
+    """The result of the search started by this request: True (something grabbed), False (the
+    trackers had nothing usable), None (couldn't tell)."""
+    import re
+    svc = bot.service("radarr" if req["kind"] == "movie" else "sonarr", req["lang"])
+    deadline = time.time() + 45
+    while time.time() < deadline:
+        time.sleep(3)
+        for c in svc._api_get("command", {}) or []:
+            body = c.get("body") or {}
+            ours = (req["arr_id"] in (body.get("movieIds") or [])) or body.get("seriesId") == req["arr_id"] \
+                or (c.get("name") == "EpisodeSearch" and req["kind"] == "series")
+            if c.get("name") in SEARCHES and ours and c.get("status") == "completed":
+                m = re.search(r"(\d+) reports? downloaded", c.get("message") or "")
+                if m:
+                    return int(m.group(1)) > 0
+    return None
+
+
+async def _check_first_search(tg_bot, bot, req_id):
+    req = tracking.get_request(req_id)
+    try:
+        found = await asyncio.to_thread(_first_search, bot, req)
+    except Exception as e:
+        logger.warning(f"First search of request {req_id} unknown: {e}")
+        return None
+    if found is False:
+        tracking.update(req_id, not_found_told=1)  # the card says it now; no message 2 hours later
+        await update_card(tg_bot, bot, req_id)
+    return found
+
+
+async def start_card_for(tg_bot, bot, user_id, chat_id, message_id, lang, kind, arr_id, scope, title, wait=False):
+    """A poster message (message_id) becomes the request's live progress. Its first search is
+    checked: with wait, returns whether something was found (True/False/None); else in the
+    background."""
     req_id = tracking.add_request(user_id, chat_id, lang or "default", kind, arr_id, scope, title, message_id)
     await update_card(tg_bot, bot, req_id)
+    if wait:
+        return await _check_first_search(tg_bot, bot, req_id)
+    asyncio.get_running_loop().create_task(_check_first_search(tg_bot, bot, req_id))
 
 
 async def start_card(query, bot, lang, kind, arr_id, scope, title):

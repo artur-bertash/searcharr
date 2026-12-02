@@ -31,7 +31,8 @@ TMDB_LANG = {"uk-ua": "uk-UA", "fr-fr": "fr-FR", "en-us": "en-US"}
 IMG = "https://image.tmdb.org/t/p/"
 STRINGS = ["webapp_trending", "webapp_popular", "webapp_top", "webapp_search", "webapp_download",
            "webapp_in_library", "webapp_not_out", "webapp_added", "webapp_trailer", "webapp_director",
-           "webapp_cast", "webapp_more", "webapp_no_language", "webapp_error", "webapp_all_genres"]
+           "webapp_cast", "webapp_more", "webapp_no_language", "webapp_error", "webapp_all_genres",
+           "webapp_searching"]
 _library = {}  # lang -> (time, {tmdbId})
 
 
@@ -160,9 +161,10 @@ class WebApp:
             msg = await tg.send_photo(user["id"], r.get("remotePoster"), caption=caption)
         except Exception:
             msg = await tg.send_message(user["id"], caption)
-        await start_card_for(tg, self.bot, user["id"], user["id"], msg.message_id if msg.photo else None,
-                             lang, "movie", movie_id, "movie", r["title"])
-        return web.json_response({"ok": True})
+        found = await start_card_for(tg, self.bot, user["id"], user["id"], msg.message_id if msg.photo else None,
+                                     lang, "movie", movie_id, "movie", r["title"], wait=True)
+        return web.json_response({"ok": True, "message": translate(
+            "webapp_not_found" if found is False else "webapp_added")})
 
 
 async def _empty():
