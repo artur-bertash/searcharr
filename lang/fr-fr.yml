@@ -98,3 +98,13 @@ delete_no_button: "Non"
 deleted: "🗑 {title} supprimé."
 delete_failed: Impossible de supprimer. Réessayez plus tard.
 delete_not_yours: Seul un administrateur peut supprimer un film ajouté par quelqu'un d'autre.
+agent_confirm: C'est bien ça ?
+agent_confirm_delete: Supprimer celui-ci, fichiers compris ?
+agent_in_library: (déjà dans la bibliothèque)
+agent_scope_all: Toute la série
+agent_yes: ✅ Oui
+agent_no: ❌ Non
+agent_rejected: ❌ Pas celui-là.
+agent_expired: Cette question n'est plus ouverte. Redemandez.
+agent_busy: L'IA est occupée. Réessayez dans une minute, ou utilisez /movie et /series.
+agent_limit: Limite IA du jour atteinte. /movie et /series fonctionnent toujours.

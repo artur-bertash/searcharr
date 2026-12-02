@@ -98,3 +98,13 @@ delete_no_button: "Ні"
 deleted: "🗑 «{title}» видалено."
 delete_failed: Не вдалося видалити. Спробуйте пізніше.
 delete_not_yours: Лише адміністратор може видалити фільм, доданий іншою людиною.
+agent_confirm: Це воно?
+agent_confirm_delete: Видалити це разом із файлами?
+agent_in_library: (уже є в бібліотеці)
+agent_scope_all: Увесь серіал
+agent_yes: ✅ Так
+agent_no: ❌ Ні
+agent_rejected: ❌ Не це.
+agent_expired: Це питання вже закрите. Запитайте ще раз.
+agent_busy: ШІ зараз зайнятий. Спробуйте за хвилину або скористайтеся /movie і /series.
+agent_limit: Ліміт ШІ на сьогодні вичерпано. /movie і /series працюють і далі.

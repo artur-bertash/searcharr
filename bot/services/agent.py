@@ -1,0 +1,424 @@
+"""
+Searcharr (fork)
+The AI agent: users write freely ("install Amélie and Lupin season 1"), in any language.
+An OpenAI-compatible model (Groq by default) picks from a few actions: search, propose (a poster
+the user confirms with ✅/❌ or by writing yes/no), progress and delete. Nothing is added or
+deleted without the user's yes. After a yes, the poster becomes the usual live progress card.
+
+A proposal suspends the model's turn; the user's answer resumes it. Sessions live in memory
+(a restart forgets an unanswered proposal).
+"""
+import asyncio
+import json
+import secrets
+import time
+
+import requests
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.error import BadRequest
+
+from bot.services.progress import downloads_text, start_card_for
+from bot.utils import languages, tracking
+from bot.utils.auth import authenticated
+from bot.utils.log import set_up_logger
+from bot.utils.text import translate
+from config.language import label_of, current_ui
+import settings
+
+logger = set_up_logger("agent")
+MAX_STEPS = 8          # model calls per user message (or per answer)
+KEEP_MESSAGES = 24     # history kept between messages
+YES = {"yes", "y", "yep", "ok", "okay", "sure", "так", "ага", "да", "oui", "ouais", "+", "👍", "✅"}
+NO = {"no", "n", "nope", "ні", "нi", "нет", "non", "-", "👎", "❌"}
+FALLBACK_POSTER = "https://artworks.thetvdb.com/banners/images/missing/movie.jpg"
+
+TOOLS = [
+    {"type": "function", "function": {
+        "name": "search",
+        "description": "Search the library's catalogue for a movie or a series. Returns candidates with a ref.",
+        "parameters": {"type": "object", "properties": {
+            "kind": {"type": "string", "enum": ["movie", "series"]},
+            "query": {"type": "string", "description": "Title, best in its original language"},
+            "year": {"type": "integer"}},
+            "required": ["kind", "query"]}}},
+    {"type": "function", "function": {
+        "name": "propose",
+        "description": ("Show the user one candidate's poster and ask 'is this it?'. If they say yes it is "
+                        "downloaded and its progress is shown automatically; the result says what they "
+                        "answered. One title per call."),
+        "parameters": {"type": "object", "properties": {
+            "ref": {"type": "string", "description": "A ref from search"},
+            "scope": {"type": "string", "description": (
+                "Series only: 'all' (whole series), 'season:N', or 'episode:S:E'. Movies: omit.")}},
+            "required": ["ref"]}}},
+    {"type": "function", "function": {
+        "name": "progress",
+        "description": "What this user got through the bot and how far each download is.",
+        "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {
+        "name": "delete",
+        "description": "Ask the user to confirm deleting a movie already in the library (ref from search), files included.",
+        "parameters": {"type": "object", "properties": {"ref": {"type": "string"}}, "required": ["ref"]}}},
+]
+
+
+def enabled():
+    return bool(getattr(settings, "agent_enabled", False) and getattr(settings, "agent_api_key", ""))
+
+
+class Session:
+    def __init__(self):
+        self.messages = []
+        self.results = {}      # ref -> (kind, result)
+        self.queue = []        # tool calls of the last model message still to run
+        self.pending = None    # the proposal waiting for yes/no
+        self.lock = asyncio.Lock()
+        self.day, self.count = "", 0
+
+
+SESSIONS = {}
+
+
+def _session(user_id):
+    return SESSIONS.setdefault(user_id, Session())
+
+
+def _system(user_id):
+    movie = languages.language_for(user_id)
+    ui = languages.get_user_ui(user_id) or getattr(settings, "searcharr_language", "en-us")
+    return (
+        "You are a Telegram bot that downloads movies and series for the user into their "
+        f"{languages.name_of(movie)} library (Radarr/Sonarr).\n"
+        "Rules:\n"
+        "- Always search first, then propose the best matching candidate (title and year). Search titles in "
+        "their original language when you know it.\n"
+        "- Propose one title at a time and wait for the answer. If the user says no, propose the next likely "
+        "candidate, or ask them for more detail.\n"
+        "- For a series the user didn't narrow down, use scope 'all'. 'first season' means season:1.\n"
+        "- Never claim something was added unless propose returned that it was.\n"
+        "- Use progress when asked how downloads are going; delete only when asked to delete.\n"
+        "- If a request is not about getting, checking or deleting movies/series, say briefly what you can do.\n"
+        f"- Reply very briefly, in {label_of(ui)}."
+    )
+
+
+def _wait_s(headers):
+    """How long Groq (or another API) asks to wait: retry-after, or when tokens are back."""
+    if ra := headers.get("retry-after"):
+        try:
+            return float(ra)
+        except ValueError:
+            pass
+    reset = headers.get("x-ratelimit-reset-tokens", "")  # e.g. "2.5s", "1m3s"
+    total, num = 0.0, ""
+    for ch in reset:
+        if ch.isdigit() or ch == ".":
+            num += ch
+        elif num:
+            total += float(num) * {"m": 60, "s": 1, "h": 3600}.get(ch, 1)
+            num = ""
+    return total or 10.0
+
+
+def _models():
+    """The models to try, in order (settings.agent_models, else agent_model)."""
+    return list(getattr(settings, "agent_models", None) or [settings.agent_model])
+
+
+def _chat(messages):
+    """One model call (blocking; run it in a thread). A per-minute limit is waited out; a model
+    whose daily allowance is used up is skipped for the next one."""
+    for model in _models():
+        body = {"model": model, "messages": messages, "tools": TOOLS, "temperature": 0.2,
+                "max_completion_tokens": 800}
+        # Groq counts a reasoning model's thinking against its daily tokens: think little.
+        if "gpt-oss" in model:
+            body["reasoning_effort"] = "low"
+        elif "qwen3" in model:
+            body["reasoning_effort"] = "none"
+        for attempt in range(3):
+            r = requests.post(
+                f"{settings.agent_base_url.rstrip('/')}/chat/completions",
+                headers={"Authorization": f"Bearer {settings.agent_api_key}", "User-Agent": "searcharr-fork/1.0"},
+                json=body, timeout=60)
+            if r.status_code != 429:
+                r.raise_for_status()
+                data = r.json()
+                logger.info(f"Model call ({model}): {data.get('usage', {}).get('total_tokens')} tokens")
+                return data["choices"][0]["message"]
+            if "per day" in r.text:
+                logger.warning(f"{model}: daily allowance used up; trying the next model")
+                break
+            wait = min(_wait_s(r.headers), 20.0)
+            logger.info(f"{model}: rate limited; waiting {wait:.1f}s: {r.text[:200]}")
+            time.sleep(wait + 0.5)
+    raise RuntimeError("rate_limited")
+
+
+def _compact(kind, r, ref):
+    return {"ref": ref, "title": r.get("title"), "year": r.get("year"),
+            "in_library": bool(r.get("id")),
+            **({"seasons": r.get("seasonCount")} if kind == "series" else {}),
+            "overview": (r.get("overview") or "")[:90]}
+
+
+def _trim(messages):
+    """Keep the recent history, cut at a user message so tool calls stay paired."""
+    if len(messages) <= KEEP_MESSAGES:
+        return messages
+    for k in range(len(messages) - KEEP_MESSAGES, len(messages)):
+        if messages[k]["role"] == "user":
+            return messages[k:]
+    return []
+
+
+class Agent:
+    def __init__(self, bot):
+        self.bot = bot
+
+    # ---- entry points -----------------------------------------------------------------
+
+    async def on_text(self, update, context):
+        msg = update.message
+        user = msg.from_user
+        if not authenticated(user.id):
+            await msg.reply_text(translate(
+                "auth_required", commands=" OR ".join(
+                    f"`/{c} <{translate('password')}>`" for c in settings.searcharr_start_command_aliases)))
+            return
+        lang = languages.language_for(user.id)
+        if lang is None:
+            from bot.commands.language import send_language_picker
+            await send_language_picker(msg, user.id, "choose_language_first")
+            return
+        s = _session(user.id)
+        async with s.lock:
+            if s.pending:
+                word = msg.text.strip().lower().strip(".!")
+                if word in YES or word in NO:
+                    await self._answer(context.bot, s, user, msg.chat.id, word in YES)
+                    return
+                # Something else: the proposal is not confirmed, the new message continues.
+                await self._resolve(context.bot, s, "The user did not confirm and wrote something else instead.")
+                for call in s.queue:  # the rest of that turn is dropped
+                    s.messages.append({"role": "tool", "tool_call_id": call["id"],
+                                       "content": "Skipped: the user wrote a new message."})
+                s.queue = []
+            if not self._allowed(s, user.id):
+                await msg.reply_text(translate("agent_limit"))
+                return
+            s.messages = _trim(s.messages)
+            s.messages.append({"role": "user", "content": msg.text})
+            await context.bot.send_chat_action(msg.chat.id, "typing")
+            await self._run(context.bot, s, user, msg.chat.id)
+
+    async def on_button(self, update, context):
+        query = update.callback_query
+        _, answer, token = query.data.split("^")
+        s = _session(query.from_user.id)
+        async with s.lock:
+            if not s.pending or s.pending["token"] != token:
+                await query.answer(translate("agent_expired"), show_alert=True)
+                return
+            await query.answer()
+            await self._answer(context.bot, s, query.from_user, query.message.chat.id, answer == "y")
+
+    # ---- the loop ---------------------------------------------------------------------
+
+    def _allowed(self, s, user_id):
+        if authenticated(user_id) == 2:
+            return True
+        today = time.strftime("%Y-%m-%d")
+        if s.day != today:
+            s.day, s.count = today, 0
+        s.count += 1
+        return s.count <= int(getattr(settings, "agent_daily_limit", 40))
+
+    async def _run(self, tg, s, user, chat_id):
+        """Run queued tool calls and the model until it answers in text or waits for a yes/no."""
+        for _ in range(MAX_STEPS):
+            while s.queue:
+                call = s.queue.pop(0)
+                result = await self._tool(tg, s, user, chat_id, call)
+                if result is None:  # a proposal: wait for the user
+                    return
+                s.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+            try:
+                reply = await asyncio.to_thread(
+                    _chat, [{"role": "system", "content": _system(user.id)}] + s.messages)
+            except Exception as e:
+                logger.error(f"Model call failed: {e}")
+                await tg.send_message(chat_id, translate("agent_busy"))
+                return
+            calls = reply.get("tool_calls") or []
+            s.messages.append({"role": "assistant", "content": reply.get("content") or "",
+                               **({"tool_calls": calls} if calls else {})})
+            if not calls:
+                if (reply.get("content") or "").strip():
+                    await tg.send_message(chat_id, reply["content"].strip()[:4000])
+                return
+            s.queue = list(calls)
+        await tg.send_message(chat_id, translate("agent_busy"))
+
+    async def _tool(self, tg, s, user, chat_id, call):
+        """A tool call's result text; None when it now waits for the user."""
+        name = call["function"]["name"]
+        try:
+            args = json.loads(call["function"].get("arguments") or "{}")
+        except json.JSONDecodeError:
+            return "Error: arguments were not valid JSON."
+        lang = languages.language_for(user.id)
+        try:
+            if name == "search":
+                kind = "series" if args.get("kind") == "series" else "movie"
+                svc = self.bot.service("sonarr" if kind == "series" else "radarr", lang)
+                found = await asyncio.to_thread(
+                    svc.lookup_series if kind == "series" else svc.lookup_movie, args.get("query", ""))
+                year = args.get("year")
+                if year:
+                    found.sort(key=lambda r: abs((r.get("year") or 0) - int(year)))
+                out = []
+                for r in found[:4]:
+                    ref = f"{kind[0]}{len(s.results) + 1}"
+                    s.results[ref] = (kind, r)
+                    out.append(_compact(kind, r, ref))
+                return json.dumps(out or "No results.", ensure_ascii=False)
+            if name == "progress":
+                return await asyncio.to_thread(downloads_text, self.bot, user.id)
+            if name in ("propose", "delete"):
+                ref = args.get("ref", "")
+                if ref not in s.results:
+                    return "Error: unknown ref; search first."
+                kind, r = s.results[ref]
+                if name == "delete":
+                    if kind != "movie" or not r.get("id"):
+                        return "Only a movie already in the library can be deleted."
+                    if not (authenticated(user.id) == 2 or tracking.added_by(user.id, lang, "movie", r["id"])):
+                        return "Not allowed: only an admin can delete a movie someone else added."
+                scope = (args.get("scope") or "all") if kind == "series" else "movie"
+                await self._send_card(tg, s, chat_id, call["id"], name, kind, r, scope, lang)
+                return None
+            return f"Error: unknown tool {name}."
+        except Exception as e:
+            logger.error(f"Tool {name} failed: {e}")
+            return f"Error: {e}"
+
+    # ---- proposals --------------------------------------------------------------------
+
+    def _scope_text(self, scope):
+        if scope == "all":
+            return translate("agent_scope_all")
+        if scope.startswith("season:"):
+            return translate("season_button", season=scope.split(":")[1])
+        if scope.startswith("episode:"):
+            _, se, ep = scope.split(":")
+            return f"S{int(se):02d}E{int(ep):02d}"
+        return ""
+
+    async def _send_card(self, tg, s, chat_id, call_id, action, kind, r, scope, lang):
+        token = secrets.token_hex(4)
+        head = translate("agent_confirm_delete" if action == "delete" else "agent_confirm")
+        year = f" ({r['year']})" if r.get("year") else ""
+        lines = [head, "", f"[{languages.name_of(lang)}] {r['title']}{year}"]
+        if kind == "series" and action == "propose":
+            lines.append(f"→ {self._scope_text(scope)}")
+        if r.get("id") and action == "propose":
+            lines.append(translate("agent_in_library"))
+        lines += ["", (r.get("overview") or "")[:500]]
+        markup = InlineKeyboardMarkup([[
+            InlineKeyboardButton(translate("agent_yes"), callback_data=f"ag^y^{token}"),
+            InlineKeyboardButton(translate("agent_no"), callback_data=f"ag^n^{token}")]])
+        caption = "\n".join(lines)[:1024]
+        try:
+            m = await tg.send_photo(chat_id, r.get("remotePoster") or FALLBACK_POSTER, caption=caption, reply_markup=markup)
+        except BadRequest:
+            m = await tg.send_photo(chat_id, FALLBACK_POSTER, caption=caption, reply_markup=markup)
+        s.pending = {"token": token, "call_id": call_id, "action": action, "kind": kind, "r": r,
+                     "scope": scope, "lang": lang, "chat_id": chat_id, "message_id": m.message_id}
+
+    async def _resolve(self, tg, s, result):
+        """Close the pending proposal with this result (its card loses the buttons)."""
+        p = s.pending
+        s.pending = None
+        s.messages.append({"role": "tool", "tool_call_id": p["call_id"], "content": result})
+        return p
+
+    async def _answer(self, tg, s, user, chat_id, yes):
+        p = s.pending
+        if not yes:
+            await self._resolve(tg, s, "The user said no: not this one.")
+            try:
+                await tg.edit_message_caption(chat_id=p["chat_id"], message_id=p["message_id"],
+                                              caption=translate("agent_rejected"), reply_markup=None)
+            except BadRequest:
+                pass
+        else:
+            try:
+                result = await (self._delete(tg, user, p) if p["action"] == "delete" else self._get(tg, user, p))
+            except Exception as e:
+                logger.error(f"Doing the confirmed {p['action']} failed: {e}")
+                result = f"Failed: {e}"
+                await tg.send_message(chat_id, translate("unknown_error_adding", kind=translate(p["kind"])))
+            await self._resolve(tg, s, result)
+        await self._run(tg, s, user, chat_id)
+
+    def _additional(self, svc, user):
+        tags = []
+        for t in [f"searcharr-{user.username or user.id}"] + list(getattr(settings, "radarr_forced_tags", [])):
+            if tid := svc.get_tag_id(t):
+                tags.append(str(tid))
+        return {"p": svc._root_folders[0]["path"], "q": str(svc._quality_profiles[0]["id"]), "t": ",".join(tags)}
+
+    async def _get(self, tg, user, p):
+        r, lang, scope = p["r"], p["lang"], p["scope"]
+        card = (tg, self.bot, user.id, p["chat_id"], p["message_id"], lang)
+        if p["kind"] == "movie":
+            radarr = self.bot.service("radarr", lang)
+            movie_id = r.get("id")
+            if not movie_id:
+                added = await asyncio.to_thread(
+                    radarr.add_movie, movie_info=r, search=True, monitored=True,
+                    min_avail=getattr(settings, "radarr_min_availability", "released"),
+                    additional_data=self._additional(radarr, user))
+                movie_id = added["id"]
+            await start_card_for(*card, "movie", movie_id, "movie", r["title"])
+            return "Done: the user said yes; it was added and its progress is shown."
+        sonarr = self.bot.service("sonarr", lang)
+        series_id = r.get("id")
+        if not series_id:
+            info = dict(r, seasons=[dict(x, monitored=False) for x in r.get("seasons") or []])
+            added = await asyncio.to_thread(sonarr.add_series, series_info=info, monitored=True, search=False,
+                                            additional_data=self._additional(sonarr, user))
+            series_id = added["id"]
+        if scope.startswith("season:"):
+            n = int(scope.split(":")[1])
+            await asyncio.to_thread(sonarr.monitor_seasons, series_id, [n])
+            await asyncio.to_thread(sonarr.search_season, series_id, n)
+            what = f"s{n}"
+        elif scope.startswith("episode:"):
+            _, se, ep = (int(x) if x.isdigit() else x for x in scope.split(":"))
+            eps = []
+            for _ in range(10):  # a series just added needs a moment to list its episodes
+                eps = await asyncio.to_thread(sonarr.get_episodes, series_id, se)
+                if eps:
+                    break
+                await asyncio.sleep(1)
+            match = [e for e in eps if e["episodeNumber"] == ep]
+            if not match:
+                return f"No episode S{se:02d}E{ep:02d} in this series."
+            await asyncio.to_thread(sonarr.monitor_episodes, [match[0]["id"]], True)
+            await asyncio.to_thread(sonarr.search_episodes, [match[0]["id"]])
+            what = f"e{match[0]['id']}"
+        else:
+            await asyncio.to_thread(sonarr.monitor_seasons, series_id, None)
+            await asyncio.to_thread(sonarr.search_series, series_id)
+            what = "all"
+        await start_card_for(*card, "series", series_id, what, r["title"])
+        return "Done: the user said yes; it is being downloaded and its progress is shown."
+
+    async def _delete(self, tg, user, p):
+        await asyncio.to_thread(self.bot.service("radarr", p["lang"]).delete_movie, p["r"]["id"])
+        tracking.forget(p["lang"], "movie", p["r"]["id"])
+        await tg.edit_message_caption(chat_id=p["chat_id"], message_id=p["message_id"],
+                                      caption=translate("deleted", title=p["r"]["title"]), reply_markup=None)
+        return "Done: deleted, files included."

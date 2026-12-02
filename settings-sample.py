@@ -61,3 +61,14 @@ searcharr_languages = {
     #        "radarr_url": "http://radarr-uk:7878", "radarr_api_key": "..."},
 }
 searcharr_language_command_aliases = ["language"]
+
+# Fork: AI agent. Users write freely ("install Amélie and Lupin season 1") instead of commands;
+# the model searches, shows a poster to confirm (✅/❌ or yes/no), then adds it with live progress.
+# Any OpenAI-compatible API with tool calling (Groq, OpenAI, Ollama...). Messages are sent to it.
+agent_enabled = False
+agent_base_url = "https://api.groq.com/openai/v1"
+agent_api_key = ""
+agent_model = "qwen/qwen3.8-27b"
+agent_models = ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]  # tried in order; a model out of its daily allowance is skipped
+agent_daily_limit = 40  # messages per user per day (admins: no limit)
+

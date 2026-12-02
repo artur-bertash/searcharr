@@ -100,3 +100,13 @@ delete_failed: Could not delete it. Try again later.
 delete_not_yours: Only an admin can delete a movie someone else added.
 language_ui_line: "💬 Bot: {language}"
 language_movie_line: "🎬 Movies and series: {language}"
+agent_confirm: Is this it?
+agent_confirm_delete: Delete this one, files included?
+agent_in_library: (already in the library)
+agent_scope_all: Whole series
+agent_yes: ✅ Yes
+agent_no: ❌ No
+agent_rejected: ❌ Not this one.
+agent_expired: This question is no longer open. Ask again.
+agent_busy: The AI is busy right now. Try again in a minute, or use /movie and /series.
+agent_limit: You've reached today's AI limit. /movie and /series still work.

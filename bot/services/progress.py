@@ -152,11 +152,16 @@ async def update_card(tg_bot, bot, req_id):
     return state
 
 
+async def start_card_for(tg_bot, bot, user_id, chat_id, message_id, lang, kind, arr_id, scope, title):
+    """A poster message (message_id) becomes the request's live progress."""
+    req_id = tracking.add_request(user_id, chat_id, lang or "default", kind, arr_id, scope, title, message_id)
+    await update_card(tg_bot, bot, req_id)
+
+
 async def start_card(query, bot, lang, kind, arr_id, scope, title):
     """After Add/Get: the poster message becomes the request's live progress."""
-    req_id = tracking.add_request(query.from_user.id, query.message.chat.id, lang or "default",
-                                  kind, arr_id, scope, title, query.message.message_id)
-    await update_card(query.get_bot(), bot, req_id)
+    await start_card_for(query.get_bot(), bot, query.from_user.id, query.message.chat.id,
+                         query.message.message_id, lang, kind, arr_id, scope, title)
 
 
 def refresh_handler(bot):

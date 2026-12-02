@@ -159,8 +159,17 @@ class SearcharrBot:
 
         from bot.services.progress import refresh_handler
         application.add_handler(CallbackQueryHandler(refresh_handler(self), pattern=r"^prog\^\d+$"))
-        application.add_handler(CallbackQueryHandler(main_callback_handler(self)))
+        # Fork: the AI agent (free text instead of commands), when configured
+        from bot.services import agent as agent_mod
+        if agent_mod.enabled():
+            from telegram.ext import MessageHandler, filters
+            self.agent = agent_mod.Agent(self)
+            application.add_handler(CallbackQueryHandler(self.agent.on_button, pattern=r"^ag\^[yn]\^[0-9a-f]+$"))
+            application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self.agent.on_text))
+            self.logger.info(f"AI agent on, model {getattr(__import__('settings'), 'agent_model', '?')}")
         
+        application.add_handler(CallbackQueryHandler(main_callback_handler(self)))
+
         # Add error handler if not in dev mode
         if not self.dev_mode:
             application.add_error_handler(self._handle_error)
