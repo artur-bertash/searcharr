@@ -46,6 +46,7 @@ def trending(bot, lang, user_id):
             if not found or not _out_yet(found[0]):
                 continue
             x = found[0]
+            x["localTitle"] = m.get("title")  # the title in the user's language (for the agent)
             if m.get("title") and m.get("title") != x.get("title"):
                 x["overview"] = f"{m['title']}\n\n{m.get('overview') or x.get('overview') or ''}"
             elif m.get("overview"):

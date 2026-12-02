@@ -117,10 +117,13 @@ def _system(user_id):
         "no, propose the next likely candidate, or ask them for more detail.\n"
         "- A title already in the library is proposed too: on yes its progress is shown.\n"
         "- For a series the user didn't narrow down, use scope 'all'. 'first season' means season:1.\n"
-        "- Never claim something was added unless propose returned that it was.\n"
+        "- Never claim something was added unless propose returned that it was. After adding, just say so in "
+        "a few words: the poster already shows live progress. Don't invent percentages or commands; the "
+        "bot's commands are /movie, /series, /trending, /downloads, /language, /help.\n"
         "- Use progress when asked how downloads are going; delete only when asked to delete.\n"
-        "- When asked what's popular or for ideas, call trending, list a few titles briefly, and propose "
-        "the one the user picks.\n"
+        "- When asked what's popular or for ideas, call trending and list a few titles (numbered, using "
+        "title_in_user_language). When the user then picks one (by number, name or description), call "
+        "propose with that title's ref straight away; don't search again or answer in text.\n"
         "- If a request is not about getting, checking or deleting movies/series, say briefly what you can do.\n"
         "- You can also change the user's languages (set_language) and, for admins, manage users (users).\n"
         f"- Movie languages: {', '.join(f'{c} ({languages.name_of(c)})' for c in languages.configured())}. "
@@ -224,6 +227,7 @@ async def _send_text(tg, chat_id, text):
 
 def _compact(kind, r, ref):
     return {"ref": ref, "title": r.get("title"), "year": r.get("year"),
+            **({"title_in_user_language": r["localTitle"]} if r.get("localTitle") else {}),
             "in_library": bool(r.get("id")),
             **({"seasons": r.get("seasonCount")} if kind == "series" else {}),
             "overview": (r.get("overview") or "")[:90]}
