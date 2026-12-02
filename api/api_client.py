@@ -5,6 +5,7 @@ Base API Client
 By Todd Roberts
 https://github.com/toddrob99/searcharr
 """
+import re
 import requests
 from bot.utils.log import set_up_logger
 
@@ -202,6 +203,9 @@ class ApiClient(object):
         Returns:
             int: Tag ID or None on failure
         """
+        # Fork: Radarr/Sonarr accept only lowercase letters, digits and "-" in tag names
+        # (a username like "Artur_B" was refused with 400 and the whole add failed).
+        tag = re.sub(r"[^a-z0-9-]+", "-", tag.lower()).strip("-") or "searcharr"
         if i := next(
             iter(
                 [
@@ -216,7 +220,11 @@ class ApiClient(object):
             return i
         else:
             self.logger.debug(f"No tag id found for [{tag}]; adding...")
-            t = self.add_tag(tag)
+            try:
+                t = self.add_tag(tag)
+            except Exception as e:
+                self.logger.error(f"Could not create tag [{tag}]: {e}")
+                return None
             if not isinstance(t, dict):
                 self.logger.error(
                     f"Wrong data type returned from {self.service_name.title()} API when "
