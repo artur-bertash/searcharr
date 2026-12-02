@@ -54,8 +54,9 @@ TOOLS = [
             "required": ["ref"]}}},
     {"type": "function", "function": {
         "name": "trending",
-        "description": "This week's popular movies that can be downloaded now, with refs to propose.",
-        "parameters": {"type": "object", "properties": {}}}},
+        "description": "Show the user popular movies (trending this week, popular, or top rated).",
+        "parameters": {"type": "object", "properties": {
+            "tab": {"type": "string", "enum": ["trending", "popular", "top"]}}}}},
     {"type": "function", "function": {
         "name": "progress",
         "description": "What this user got through the bot and how far each download is.",
@@ -315,6 +316,10 @@ class Agent:
                 if result is None:  # a proposal: wait for the user
                     return
                 s.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+            if getattr(s, "quiet", False):
+                s.quiet = False
+                s.messages.append({"role": "assistant", "content": "(Sent the movie browser button.)"})
+                return
             try:
                 await tg.send_chat_action(chat_id, "typing")
                 reply = await asyncio.to_thread(
@@ -356,6 +361,16 @@ class Agent:
                     s.results[ref] = (kind, r)
                     out.append(_compact(kind, r, ref))
                 return json.dumps(out or "No results.", ensure_ascii=False)
+            if name == "trending" and getattr(settings, "webapp_url", ""):
+                # The Mini App shows popular movies far better than a chat list: send its button.
+                from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+                tab = args.get("tab") if args.get("tab") in ("trending", "popular", "top") else "trending"
+                await tg.send_message(chat_id, translate("webapp_popular_here"), reply_markup=InlineKeyboardMarkup(
+                    [[InlineKeyboardButton(translate("webapp_open"),
+                                           web_app=WebAppInfo(url=f"{settings.webapp_url.rstrip('/')}/?tab={tab}"))]]))
+                s.quiet = True  # the button says it all: no extra model reply
+                return ("The user got a button that opens the movie browser with popular movies. If they then "
+                        "name a title, search and propose it.")
             if name == "trending":
                 from bot.commands.trending import trending
                 found = await asyncio.to_thread(trending, self.bot, lang, user.id)

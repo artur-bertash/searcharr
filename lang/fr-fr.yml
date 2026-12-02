@@ -130,3 +130,4 @@ webapp_cast: Avec
 webapp_more: Plus
 webapp_no_language: Choisissez d'abord la langue des films dans le bot (/language).
 webapp_error: Une erreur s'est produite. Réessayez.
+webapp_popular_here: "🔥 Films populaires, avec affiches et détails :"

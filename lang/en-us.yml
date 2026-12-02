@@ -132,3 +132,4 @@ webapp_cast: Cast
 webapp_more: More
 webapp_no_language: Choose your movie language in the bot first (/language).
 webapp_error: Something went wrong. Try again.
+webapp_popular_here: "🔥 Popular movies, with posters and details:"

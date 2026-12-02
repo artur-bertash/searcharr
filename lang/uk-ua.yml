@@ -130,3 +130,4 @@ webapp_cast: У ролях
 webapp_more: Ще
 webapp_no_language: Спершу оберіть мову фільмів у боті (/language).
 webapp_error: Щось пішло не так. Спробуйте ще раз.
+webapp_popular_here: "🔥 Популярні фільми з постерами й описами:"
