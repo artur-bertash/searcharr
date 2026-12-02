@@ -54,7 +54,8 @@ TOOLS = [
             "required": ["ref"]}}},
     {"type": "function", "function": {
         "name": "trending",
-        "description": "Show the user popular movies (trending this week, popular, or top rated).",
+        "description": "Open the movie browser for the user. Use it whenever they ask for popular or trending "
+                       "movies, recommendations, ideas, or what to watch (any genre or mood): top = best rated.",
         "parameters": {"type": "object", "properties": {
             "tab": {"type": "string", "enum": ["trending", "popular", "top"]}}}}},
     {"type": "function", "function": {
@@ -122,9 +123,8 @@ def _system(user_id):
         "a few words: the poster already shows live progress. Don't invent percentages or commands; the "
         "bot's commands are /movie, /series, /trending, /downloads, /language, /help.\n"
         "- Use progress when asked how downloads are going; delete only when asked to delete.\n"
-        "- When asked what's popular or for ideas, call trending and list a few titles (numbered, using "
-        "title_in_user_language). When the user then picks one (by number, name or description), call "
-        "propose with that title's ref straight away; don't search again or answer in text.\n"
+        "- When asked what's popular, for recommendations, ideas or what to watch, call trending (don't "
+        "suggest titles yourself). When the user then names a title, search and propose it.\n"
         "- If a request is not about getting, checking or deleting movies/series, say briefly what you can do.\n"
         "- You can also change the user's languages (set_language) and, for admins, manage users (users).\n"
         f"- Movie languages: {', '.join(f'{c} ({languages.name_of(c)})' for c in languages.configured())}. "
