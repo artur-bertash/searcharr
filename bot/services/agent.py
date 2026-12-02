@@ -98,7 +98,7 @@ def _system(user_id):
         "- Never claim something was added unless propose returned that it was.\n"
         "- Use progress when asked how downloads are going; delete only when asked to delete.\n"
         "- If a request is not about getting, checking or deleting movies/series, say briefly what you can do.\n"
-        f"- Reply very briefly, in {label_of(ui)}."
+        f"- Reply very briefly, in {label_of(ui)}, as plain text (no Markdown, no ** or #)."
     )
 
 

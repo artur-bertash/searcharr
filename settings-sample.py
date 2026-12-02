@@ -64,7 +64,8 @@ searcharr_language_command_aliases = ["language"]
 
 # Fork: AI agent. Users write freely ("install Amélie and Lupin season 1") instead of commands;
 # the model searches, shows a poster to confirm (✅/❌ or yes/no), then adds it with live progress.
-# Any OpenAI-compatible API with tool calling (Groq, OpenAI, Ollama...). Messages are sent to it.
+# Any OpenAI-compatible API with tool calling (Groq, Cloudflare Workers AI:
+# https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1 with "@cf/openai/gpt-oss-120b", OpenAI, Ollama...). Messages are sent to it.
 agent_enabled = False
 agent_base_url = "https://api.groq.com/openai/v1"
 agent_api_key = ""
