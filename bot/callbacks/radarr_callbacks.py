@@ -74,7 +74,7 @@ async def handle_add_movie(update, context, bot, convo, cid, i, op_flags):
         op_flags: Additional operation flags
     """
     query = update.callback_query
-    service = bot.radarr
+    service = bot.service("radarr", get_add_data(cid).get("lang"))  # fork: the search's language
     
     # Get the movie result
     r = convo["results"][i]

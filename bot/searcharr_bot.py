@@ -15,6 +15,7 @@ from bot.commands import register_commands
 from bot.callbacks import main_callback_handler
 import settings
 from config.language import load_language
+from bot.utils import languages
 
 
 class SearcharrBot:
@@ -35,18 +36,34 @@ class SearcharrBot:
         
         # Initialize database
         init_db()
+        languages.init_table()
         
         # Load language
         self.lang = load_language()
         
-        # Initialize service clients
-        self.sonarr = self._init_service("sonarr", verbose)
-        self.radarr = self._init_service("radarr", verbose)
+        # Initialize service clients: one Sonarr and one Radarr per language (fork), or
+        # the single sonarr_*/radarr_* ones. self.sonarr/self.radarr: the first language's,
+        # used to know whether the commands exist at all.
+        self.instances = {}
+        langs = languages.configured()
+        for code, opts in (langs.items() if langs else [(languages.DEFAULT, None)]):
+            self.instances[code] = {
+                "sonarr": self._init_service("sonarr", verbose, opts),
+                "radarr": self._init_service("radarr", verbose, opts),
+            }
+        first = next(iter(self.instances.values()))
+        self.sonarr = first["sonarr"]
+        self.radarr = first["radarr"]
         
         # Check and validate settings
         self._validate_settings()
         
-    def _init_service(self, service_name, verbose):
+    def service(self, service_name, lang=None):
+        """The Sonarr/Radarr client of a language (fork); the first one when lang is None."""
+        inst = self.instances.get(lang) if lang else None
+        return (inst or next(iter(self.instances.values())))[service_name]
+
+    def _init_service(self, service_name, verbose, opts=None):
         """Initialize a service client with error handling.
         
         Args:
@@ -75,13 +92,17 @@ class SearcharrBot:
         try:
             if service_name == "sonarr":
                 from bot.services.sonarr_service import configure_sonarr
-                client = Sonarr(settings.sonarr_url, settings.sonarr_api_key, verbose)
-                return configure_sonarr(client)
+                opts = opts or {}
+                client = Sonarr(opts.get("sonarr_url", settings.sonarr_url),
+                                opts.get("sonarr_api_key", settings.sonarr_api_key), verbose)
+                return configure_sonarr(client, opts)
             
             elif service_name == "radarr":
                 from bot.services.radarr_service import configure_radarr
-                client = Radarr(settings.radarr_url, settings.radarr_api_key, verbose)
-                return configure_radarr(client)
+                opts = opts or {}
+                client = Radarr(opts.get("radarr_url", settings.radarr_url),
+                                opts.get("radarr_api_key", settings.radarr_api_key), verbose)
+                return configure_radarr(client, opts)
             
             else:
                 self.logger.error(f"Unknown service: {service_name}")

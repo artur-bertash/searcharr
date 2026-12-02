@@ -29,6 +29,7 @@ sonarr_allow_user_to_select_tags = True
 sonarr_user_selectable_tags = []  # e.g. ["custom-tag-1", "custom-tag-2"] - leave empty to let user choose from all tags in Sonarr
 sonarr_series_command_aliases = ["series"]  # e.g. ["series", "tv", "t"]
 sonarr_series_paths = []  # e.g. ["/tv", "/anime"] - can be full path or id value - leave empty to enable all
+sonarr_episode_picker = False  # Fork: True - after Add, choose Whole series / Season N / one episode (season = one season search, finds packs); also lets you get more of a series already added
 sonarr_season_monitor_prompt = False  # False - always monitor all seasons; True - prompt user to select from All, First, or Latest season(s)
 
 # Radarr
@@ -45,3 +46,18 @@ radarr_user_selectable_tags = []  # e.g. ["custom-tag-1", "custom-tag-2"] - leav
 radarr_min_availability = "released"  # options: "announced", "inCinemas", "released"
 radarr_movie_command_aliases = ["movie"]  # e.g. ["movie", "mv", "m"]
 radarr_movie_paths = []  # e.g. ["/movies", "/other-movies"] - can be full path or id value - leave empty to enable all
+
+# Fork: one Sonarr and one Radarr per language. Users pick theirs with /language; each search
+# and Add goes to that language's instances. Any sonarr_*/radarr_* key above (url, api_key,
+# quality_profile_id, series_paths, movie_paths) can be set per language; the rest are shared.
+# Leave empty ({}) to use the single sonarr_*/radarr_* settings above.
+searcharr_languages = {
+    # "fr": {
+    #     "name": "Français",
+    #     "sonarr_url": "http://sonarr-fr:8989", "sonarr_api_key": "...",
+    #     "radarr_url": "http://radarr-fr:7878", "radarr_api_key": "...",
+    # },
+    # "uk": {"name": "Українська", "sonarr_url": "http://sonarr-uk:8989", "sonarr_api_key": "...",
+    #        "radarr_url": "http://radarr-uk:7878", "radarr_api_key": "..."},
+}
+searcharr_language_command_aliases = ["language"]

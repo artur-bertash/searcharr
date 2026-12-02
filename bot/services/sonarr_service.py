@@ -11,7 +11,7 @@ import settings
 logger = set_up_logger("sonarr_service")
 
 
-def configure_sonarr(client):
+def configure_sonarr(client, overrides=None):
     """Configure the Sonarr client.
     
     Args:
@@ -21,10 +21,11 @@ def configure_sonarr(client):
         object: The configured Sonarr client
     """
     # Configure quality profiles
-    client = _configure_quality_profiles(client)
+    # Fork: a language's own profiles and folders (searcharr_languages) win over the globals.
+    client = _configure_quality_profiles(client, overrides or {})
     
     # Configure root folders
-    client = _configure_root_folders(client)
+    client = _configure_root_folders(client, overrides or {})
     
     # Configure tags
     _configure_tags(client)
@@ -35,7 +36,7 @@ def configure_sonarr(client):
     return client
 
 
-def _configure_quality_profiles(client):
+def _configure_quality_profiles(client, overrides=None):
     """Configure quality profiles for Sonarr.
     
     Args:
@@ -47,7 +48,7 @@ def _configure_quality_profiles(client):
     quality_profiles = []
     setting_name = "sonarr_quality_profile_id"
     
-    profile_setting = getattr(settings, setting_name, [])
+    profile_setting = (overrides or {}).get(setting_name, getattr(settings, setting_name, []))
     if not isinstance(profile_setting, list):
         setattr(settings, setting_name, [profile_setting])
         profile_setting = [profile_setting]
@@ -77,7 +78,7 @@ def _configure_quality_profiles(client):
     return client
 
 
-def _configure_root_folders(client):
+def _configure_root_folders(client, overrides=None):
     """Configure root folders for Sonarr.
     
     Args:
@@ -90,14 +91,14 @@ def _configure_root_folders(client):
     
     root_folders = []
     
-    if not hasattr(settings, setting_name):
+    if not hasattr(settings, setting_name) and setting_name not in (overrides or {}):
         setattr(settings, setting_name, [])
         logger.warning(
             f"No {setting_name} setting detected. Please set one in settings.py "
             f"({setting_name}=[\"/path/1\", \"/path/2\"]). Proceeding with all root folders configured in Sonarr."
         )
         
-    paths_setting = getattr(settings, setting_name)
+    paths_setting = (overrides or {}).get(setting_name, getattr(settings, setting_name, []))
     if not isinstance(paths_setting, list):
         setattr(settings, setting_name, [paths_setting])
         paths_setting = [paths_setting]

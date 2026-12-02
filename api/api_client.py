@@ -313,3 +313,20 @@ class ApiClient(object):
         if r.status_code not in [200, 201, 202, 204]:
             r.raise_for_status()
         return r.json()
+
+    def _api_put(self, endpoint, params={}):
+        """Make a PUT request to the API (fork: used to change what Sonarr monitors).
+
+        Args:
+            endpoint (str): API endpoint
+            params (dict, optional): Request JSON body. Defaults to {}.
+
+        Returns:
+            dict: Response JSON. Raises requests.HTTPError on non-2xx response.
+        """
+        url = self.api_url.format(endpoint=endpoint)
+        self.logger.debug(f"Submitting PUT request: [{url}]; params: [{params}]")
+        r = requests.put(url, json=params)
+        if r.status_code not in [200, 201, 202, 204]:
+            r.raise_for_status()
+        return r.json() if r.content else {}

@@ -7,7 +7,9 @@ https://github.com/toddrob99/searcharr
 """
 from telegram.error import BadRequest
 
-from bot.utils.conversation import generate_cid, create_conversation
+from bot.utils.conversation import generate_cid, create_conversation, update_add_data
+from bot.utils import languages
+from bot.commands.language import send_language_picker
 from bot.utils.auth import authenticated
 from bot.utils.text import strip_entities, translate
 from bot.utils.formatting import prepare_response
@@ -65,7 +67,16 @@ async def movie_command(update, context, bot):
         return
     
     # Look up movies
-    results = bot.radarr.lookup_movie(title)
+    # Fork: search in the user's language (its own Radarr); ask for one first.
+    lang = languages.language_for(update.message.from_user.id)
+    if lang is None:
+        await send_language_picker(update.message, update.message.from_user.id,
+                                   translate("choose_language_first"))
+        return
+    results = bot.service("radarr", lang).lookup_movie(title)
+    if lang != languages.DEFAULT:
+        for x in results:
+            x["langName"] = languages.name_of(lang)
 
     # Handle no results before touching the database
     if not results:
@@ -83,6 +94,8 @@ async def movie_command(update, context, bot):
         kind="movie",
         results=results,
     )
+    if lang != languages.DEFAULT:
+        update_add_data(cid, "lang", lang)
     
     # Prepare response for first result
     r = results[0]

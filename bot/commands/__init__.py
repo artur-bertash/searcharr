@@ -13,6 +13,7 @@ from bot.commands.help import help_command
 from bot.commands.series import series_command
 from bot.commands.movie import movie_command
 from bot.commands.users import users_command
+from bot.commands.language import language_command
 
 
 def register_commands(application, bot):
@@ -59,4 +60,11 @@ def register_commands(application, bot):
         logger.debug(f"Registering [/{cmd}] as a users command")
         application.add_handler(
             CommandHandler(cmd, lambda update, context: users_command(update, context, bot))
+        )
+
+    # Fork: pick the language searches go to (only with several languages configured)
+    for cmd in getattr(settings, "searcharr_language_command_aliases", ["language"]):
+        logger.debug(f"Registering [/{cmd}] as a language command")
+        application.add_handler(
+            CommandHandler(cmd, lambda update, context: language_command(update, context, bot))
         )

@@ -176,3 +176,49 @@ class Sonarr(ApiClient):
         }
 
         return self._api_post("series", params)
+
+    # ---- Fork: get a whole series, one season, or single episodes ----------------
+
+    def get_series(self, series_id):
+        """The series as Sonarr has it."""
+        return self._api_get(f"series/{series_id}", {})
+
+    def get_episodes(self, series_id, season=None):
+        """The series' episodes, optionally only one season's, in order."""
+        params = {"seriesId": series_id}
+        if season is not None:
+            params["seasonNumber"] = season
+        eps = self._api_get("episode", params) or []
+        return sorted(eps, key=lambda e: (e.get("seasonNumber", 0), e.get("episodeNumber", 0)))
+
+    def monitor_episodes(self, episode_ids, monitored=True):
+        """Mark episodes as wanted (Sonarr only grabs monitored episodes)."""
+        return self._api_put("episode/monitor", {"episodeIds": episode_ids, "monitored": monitored})
+
+    def monitor_seasons(self, series_id, seasons=None):
+        """Monitor the series and the given seasons (None: every season but specials); the
+        other seasons are left as they are, so seasons got earlier stay wanted."""
+        series = self.get_series(series_id)
+        series["monitored"] = True
+        for s in series.get("seasons", []):
+            if seasons is None and s["seasonNumber"] > 0 or seasons and s["seasonNumber"] in seasons:
+                s["monitored"] = True
+        self._api_put(f"series/{series_id}", series)
+        wanted = [e["id"] for e in self.get_episodes(series_id)
+                  if (seasons is None and e["seasonNumber"] > 0) or (seasons and e["seasonNumber"] in seasons)]
+        if wanted:
+            self.monitor_episodes(wanted, True)
+
+    def search_series(self, series_id):
+        """Search the trackers for the whole series (Sonarr goes season by season and
+        prefers season packs)."""
+        return self._api_post("command", {"name": "SeriesSearch", "seriesId": series_id})
+
+    def search_season(self, series_id, season):
+        """One search for the whole season: finds season packs ("Show S01")."""
+        return self._api_post("command", {"name": "SeasonSearch", "seriesId": series_id,
+                                          "seasonNumber": season})
+
+    def search_episodes(self, episode_ids):
+        """Search for single episodes."""
+        return self._api_post("command", {"name": "EpisodeSearch", "episodeIds": episode_ids})

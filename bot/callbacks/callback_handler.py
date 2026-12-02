@@ -12,6 +12,7 @@ from bot.utils.log import set_up_logger
 from bot.callbacks.sonarr_callbacks import handle_sonarr_callback
 from bot.callbacks.radarr_callbacks import handle_radarr_callback
 from bot.callbacks.user_callbacks import handle_user_callback
+from bot.commands.language import handle_language_callback
 
 logger = set_up_logger("callbacks.handler")
 
@@ -61,6 +62,8 @@ def main_callback_handler(bot):
                 await handle_sonarr_callback(update, context, bot, convo, cid, i, op, op_flags)
             elif convo["type"] == "movie":
                 await handle_radarr_callback(update, context, bot, convo, cid, i, op, op_flags)
+            elif convo["type"] == "language":
+                await handle_language_callback(update, context, bot, convo, cid, i, op, op_flags)
             elif convo["type"] == "users":
                 await handle_user_callback(update, context, bot, convo, cid, i, op, op_flags)
             else:

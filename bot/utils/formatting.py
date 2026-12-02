@@ -9,6 +9,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from bot.utils.text import translate
 from bot.utils.log import set_up_logger
+import settings
 
 logger = set_up_logger("formatting")
 
@@ -152,6 +153,14 @@ def prepare_response(
                     callback_data=f"{cid}^^^{i}^^^add",
                 ),
             )
+        elif kind == "series" and getattr(settings, "sonarr_episode_picker", False):
+            # Fork: a series already in Sonarr can still get more seasons or episodes
+            keyboardActRow.append(
+                InlineKeyboardButton(
+                    translate("get_more_button"),
+                    callback_data=f"{cid}^^^{i}^^^add",
+                ),
+            )
         else:
             keyboardActRow.append(
                 InlineKeyboardButton(
@@ -197,6 +206,10 @@ def prepare_response(
         ]
     else:
         reply_message = translate("unexpected_error")
+
+    # Fork: say which language (which Sonarr/Radarr) this result goes to
+    if r.get("langName") and kind in ("series", "movie"):
+        reply_message = f"[{r['langName']}] {reply_message}"[0:1024]
 
     return (reply_message, reply_markup)
 

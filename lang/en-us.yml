@@ -59,3 +59,21 @@ help_sonarr: Use {series_commands} to add a series to Sonarr.
 help_radarr: Use {movie_commands} to add a movie to Radarr.
 no_features: Sorry, but all of my features are currently disabled.
 admin_help: Since you are an admin, you can also use {commands} to manage users.
+
+# Fork: languages and season/episode picking
+choose_language_first: Pick the language your downloads go to first, then search again.
+language_prompt: Which language should your searches and downloads use?
+language_current: "Now: {language}"
+language_set: "Language set to {language}. Searches now go to its library."
+language_single: Only one language is set up, so there is nothing to choose.
+get_what: What do you want from {title}?
+whole_series_button: Whole series
+season_button: Season {season}
+pick_episode_button: Pick an episode
+pick_season_of_episode: Which season is the episode in?
+pick_episode: "{title}, season {season}: which episode?"
+get_more_button: Get more
+no_episodes_yet: Sonarr has not listed the episodes yet. Try again in a minute.
+getting_series: Getting all of {title}. Sonarr searches season by season, so season packs are used.
+getting_season: Getting {title} season {season} (one season search, so season packs are found).
+getting_episode: Getting {title} {episode}.
