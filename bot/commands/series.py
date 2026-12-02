@@ -62,8 +62,7 @@ async def series_command(update, context, bot):
     # Fork: search in the user's language (its own Sonarr); ask for one first.
     lang = languages.language_for(update.message.from_user.id)
     if lang is None:
-        await send_language_picker(update.message, update.message.from_user.id,
-                                   translate("choose_language_first"))
+        await send_language_picker(update.message, update.message.from_user.id, "choose_language_first")
         return
     results = bot.service("sonarr", lang).lookup_series(title)
     if lang != languages.DEFAULT:

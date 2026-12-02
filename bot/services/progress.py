@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest
 
-from bot.utils import tracking
+from bot.utils import tracking, languages
 from bot.utils.log import set_up_logger
 from bot.utils.text import translate
 
@@ -176,4 +176,5 @@ async def watch(application, bot):
     while True:
         await asyncio.sleep(CHECK_EVERY_S)
         for req in tracking.open_requests():
+            languages.use_ui_of(req["user_id"])
             await update_card(application.bot, bot, req["id"])

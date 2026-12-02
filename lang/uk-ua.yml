@@ -1,0 +1,100 @@
+language_ietf: uk-ua
+language_label: Українська
+
+movie: фільм
+series: серіал
+season: сезон
+title: назва
+title_here: назва тут
+password: пароль
+admin_password: пароль адміністратора
+admin_auth_success: "Вхід адміністратора виконано. Команди: {commands}."
+already_authenticated: "Ви вже увійшли. Довідка: {commands}."
+auth_successful: "Вхід виконано. Команди: {commands}."
+incorrect_pw: Неправильний пароль.
+auth_required: "Я вас ще не знаю. Увійдіть через {commands} і спробуйте знову."
+admin_auth_required: "У вас немає прав адміністратора. Увійдіть через {commands} і спробуйте знову."
+radarr_disabled: На жаль, фільми вимкнено.
+include_movie_title_in_cmd: "Додайте назву фільму до команди, наприклад {commands}"
+no_matching_movies: На жаль, такого фільму не знайдено.
+sonarr_disabled: На жаль, серіали вимкнено.
+include_series_title_in_cmd: "Додайте назву серіалу до команди, наприклад {commands}"
+no_matching_series: На жаль, такого серіалу не знайдено.
+no_users_found: Користувачів не знайдено. Це дивно...
+convo_not_found: Я отримав команду, але не впізнаю цю розмову. Почніть спочатку.
+search_canceled: Пошук скасовано!
+no_root_folders: "Не вдалося додати {kind}: у {app} немає дозволених папок. Перевірте налаштування."
+no_quality_profiles: "Не вдалося додати {kind}: у {app} немає дозволених профілів якості. Перевірте налаштування."
+no_language_profiles: "Не вдалося додати {kind}: у {app} немає дозволених мовних профілів. Перевірте налаштування."
+all_seasons: Усі сезони
+first_season: Лише перший сезон
+latest_season: Лише останній сезон
+added: "{title} додано!"
+unknown_error_adding: "Невідома помилка під час додавання ({kind})!"
+removed_user: "Доступ користувача [{user}] повністю видалено!"
+unknown_error_removing_user: "Невідома помилка під час видалення користувача [{user}]!"
+added_admin_access: "Користувач [{user}] тепер адміністратор!"
+unknown_error_adding_admin: "Невідома помилка під час надання прав адміністратора [{user}]!"
+removed_admin_access: "Права адміністратора користувача [{user}] забрано!"
+unknown_error_removing_admin: "Невідома помилка під час зняття прав адміністратора [{user}]!"
+prev_button: "< Назад"
+next_button: "Далі >"
+add_tag_button: "Додати тег: {tag}"
+finished_tagging_button: Теги готові
+monitor_button: "Стежити: {option}"
+add_quality_button: "Якість: {quality}"
+add_language_button: "Мова: {language}"
+add_path_button: "Додати в {path}"
+add_button: "Додати {kind}!"
+already_added_button: Уже додано!
+cancel_search_button: Скасувати пошук
+add_series_anime_button: Додати як аніме!
+unexpected_error: Щось пішло не так!
+remove_user_button: Видалити
+make_admin_button: Зробити адміном
+remove_admin_button: Забрати адміна
+done: Готово
+listing_users_pagination: "Користувачі бота {page_info}."
+help_sonarr: "{series_commands} — знайти й додати серіал."
+help_radarr: "{movie_commands} — знайти й додати фільм."
+no_features: На жаль, усі функції зараз вимкнено.
+admin_help: "Як адміністратор ви також можете керувати користувачами: {commands}."
+
+# Fork
+choose_language_first: "Спершу оберіть мову, якою завантажувати фільми й серіали (🎬), потім шукайте знову."
+language_prompt: "Оберіть мову бота (💬) і мову, якою завантажувати фільми й серіали (🎬)."
+language_after_login: "Вітаю! Оберіть мову бота (💬) і мову, якою завантажувати фільми й серіали (🎬). Змінити обидві можна будь-коли через /language."
+language_set: "Збережено. Шукайте через /movie <назва> або /series <назва>. Змінити мови: /language."
+language_ui_line: "💬 Бот: {language}"
+language_movie_line: "🎬 Фільми й серіали: {language}"
+get_what: "Що завантажити з «{title}»?"
+whole_series_button: Увесь серіал
+season_button: "Сезон {season}"
+pick_episode_button: Обрати серію
+pick_season_of_episode: У якому сезоні серія?
+pick_episode: "{title}, сезон {season}: яка серія?"
+get_more_button: Завантажити ще
+no_episodes_yet: Sonarr ще не отримав список серій. Спробуйте за хвилину.
+getting_series: "Завантажую весь «{title}». Пошук іде по сезонах, тож беруться цілі сезони."
+getting_season: "Завантажую «{title}», сезон {season} (один пошук на сезон — знаходить цілі сезони)."
+getting_episode: "Завантажую «{title}» {episode}."
+see_downloads: "Прогрес: /downloads. Я напишу, коли буде готово."
+progress_none: Через бота ще нічого не завантажено. Шукайте через /movie або /series.
+progress_ready: "✅ {title}: готово"
+progress_downloading: "⬇️ {title}: {pct}%, залишилось {left}"
+progress_searching: "🔍 {title}: шукаю"
+progress_unknown: "❔ {title}: зараз не вдається перевірити"
+progress_episodes_ready: серій готово
+notify_ready: "✅ «{title}» готово. Дивіться в Jellyfin."
+notify_not_found: "🔍 Для «{title}» поки нічого не знайдено. Пошук триває, і завантаження почнеться, щойно з'явиться реліз; стан — у /downloads."
+refresh_button: 🔄 Оновити
+refreshed: Оновлено
+card_hint: Оновлюється само.
+card_done_hint: Дивіться в Jellyfin.
+delete_button: 🗑 Видалити
+delete_confirm: "Видалити «{title}»? Файли буде прибрано з бібліотеки, а завантаження зупинено."
+delete_yes_button: Так, видалити
+delete_no_button: "Ні"
+deleted: "🗑 «{title}» видалено."
+delete_failed: Не вдалося видалити. Спробуйте пізніше.
+delete_not_yours: Лише адміністратор може видалити фільм, доданий іншою людиною.

@@ -29,8 +29,39 @@ def init_table():
             id integer primary key,
             language text not null
         );""")
+    cols = {r["name"] for r in cur.execute("PRAGMA table_info(user_language)").fetchall()}
+    if "ui" not in cols:
+        with DBLOCK:
+            cur.execute("ALTER TABLE user_language ADD COLUMN ui text")
     con.commit()
     con.close()
+
+
+def interface_languages():
+    """The interface languages offered (files in lang/)."""
+    return list(getattr(settings, "searcharr_interface_languages", ["en-us", "fr-fr", "uk-ua"]))
+
+
+def get_user_ui(user_id):
+    con, cur = get_connection()
+    row = cur.execute("SELECT ui FROM user_language WHERE id=?", (user_id,)).fetchone()
+    con.close()
+    return row["ui"] if row and row["ui"] else None
+
+
+def set_user_ui(user_id, code):
+    con, cur = get_connection()
+    with DBLOCK:
+        cur.execute("INSERT OR IGNORE INTO user_language (id, language) VALUES (?, '')", (user_id,))
+        cur.execute("UPDATE user_language SET ui=? WHERE id=?", (code, user_id))
+    con.commit()
+    con.close()
+
+
+def use_ui_of(user_id):
+    """Speak this user's interface language for the rest of this update."""
+    from config.language import current_ui
+    current_ui.set(get_user_ui(user_id) if user_id else None)
 
 
 def get_user_language(user_id):
@@ -43,8 +74,12 @@ def get_user_language(user_id):
 
 
 def set_user_language(user_id, code):
-    return execute_insert("INSERT OR REPLACE INTO user_language (id, language) VALUES (?, ?)",
-                          (user_id, code))
+    con, cur = get_connection()
+    with DBLOCK:
+        cur.execute("INSERT OR IGNORE INTO user_language (id, language) VALUES (?, '')", (user_id,))
+        cur.execute("UPDATE user_language SET language=? WHERE id=?", (code, user_id))
+    con.commit()
+    con.close()
 
 
 def language_for(user_id):

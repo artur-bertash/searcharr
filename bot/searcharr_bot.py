@@ -149,6 +149,14 @@ class SearcharrBot:
         register_commands(application, self)
         
         # Register the main callback handler
+        # Fork: every update is answered in its user's interface language
+        from telegram.ext import TypeHandler
+        from telegram import Update
+
+        async def set_ui(update, context):
+            languages.use_ui_of(update.effective_user.id if update.effective_user else None)
+        application.add_handler(TypeHandler(Update, set_ui), group=-1)
+
         from bot.services.progress import refresh_handler
         application.add_handler(CallbackQueryHandler(refresh_handler(self), pattern=r"^prog\^\d+$"))
         application.add_handler(CallbackQueryHandler(main_callback_handler(self)))

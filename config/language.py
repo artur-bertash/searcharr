@@ -64,6 +64,28 @@ def load_language(lang_ietf=None):
     return _lang
 
 
+# Fork: each user's interface language. Handlers set it per update (current_ui), and
+# translate() uses that language's file, falling back to English.
+import contextvars
+current_ui = contextvars.ContextVar("current_ui", default=None)
+_files = {}
+
+
+def _file(code):
+    if code not in _files:
+        base_dir = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+        try:
+            with open(os.path.join(base_dir, "lang", f"{code}.yml"), encoding="utf-8") as y:
+                _files[code] = yaml.load(y, Loader=yaml.SafeLoader) or {}
+        except FileNotFoundError:
+            _files[code] = {}
+    return _files[code]
+
+
+def label_of(code):
+    return _file(code).get("language_label", code)
+
+
 def translate(key, **kwargs):
     """Translate a key using the loaded language data.
     
@@ -80,6 +102,10 @@ def translate(key, **kwargs):
     if _lang is None:
         load_language()
     
+    # Fork: the user's interface language first
+    if (ui := current_ui.get()) and (t := _file(ui).get(key)) and isinstance(t, str):
+        return t.format(**kwargs)
+
     # Try to get translation from primary language
     if t := _lang.get(key):
         return t.format(**kwargs)

@@ -59,3 +59,42 @@ help_sonarr: Utilisez {series_commands} pour ajouter une série à Sonarr.
 help_radarr: Utilisez {movie_commands} pour ajouter un film à Radarr.
 no_features: Désolé, mais toutes mes fonctions sont actuellement désactivées.
 admin_help: Puisque vous êtes un administrateur, vous pouvez également utiliser les {commands} pour gérer les utilisateurs.
+
+# Fork
+choose_language_first: "Choisissez d'abord la langue de téléchargement des films et séries (🎬), puis relancez la recherche."
+language_prompt: "Choisissez la langue du bot (💬) et la langue de téléchargement des films et séries (🎬)."
+language_after_login: "Bienvenue ! Choisissez la langue du bot (💬) et la langue de téléchargement des films et séries (🎬). Vous pouvez changer les deux à tout moment avec /language."
+language_set: "Enregistré. Cherchez avec /movie <titre> ou /series <titre>. Changer de langue : /language."
+language_ui_line: "💬 Bot : {language}"
+language_movie_line: "🎬 Films et séries : {language}"
+get_what: "Que voulez-vous de {title} ?"
+whole_series_button: Toute la série
+season_button: "Saison {season}"
+pick_episode_button: Choisir un épisode
+pick_season_of_episode: Dans quelle saison est l'épisode ?
+pick_episode: "{title}, saison {season} : quel épisode ?"
+get_more_button: En obtenir plus
+no_episodes_yet: Sonarr n'a pas encore la liste des épisodes. Réessayez dans une minute.
+getting_series: "Téléchargement de tout {title}. La recherche se fait saison par saison, donc les packs de saison sont utilisés."
+getting_season: "Téléchargement de {title}, saison {season} (une recherche par saison, qui trouve les packs)."
+getting_episode: "Téléchargement de {title} {episode}."
+see_downloads: "Progression : /downloads. Je vous écris quand c'est prêt."
+progress_none: Rien n'a encore été téléchargé via le bot. Cherchez avec /movie ou /series.
+progress_ready: "✅ {title} : prêt"
+progress_downloading: "⬇️ {title} : {pct} %, encore {left}"
+progress_searching: "🔍 {title} : recherche en cours"
+progress_unknown: "❔ {title} : vérification impossible pour l'instant"
+progress_episodes_ready: épisodes prêts
+notify_ready: "✅ {title} est prêt. Regardez-le dans Jellyfin."
+notify_not_found: "🔍 Rien trouvé pour l'instant pour {title}. La recherche continue et le téléchargement démarrera dès qu'une version apparaîtra ; voir /downloads."
+refresh_button: 🔄 Actualiser
+refreshed: Actualisé
+card_hint: Se met à jour tout seul.
+card_done_hint: Regardez-le dans Jellyfin.
+delete_button: 🗑 Supprimer
+delete_confirm: "Supprimer {title} ? Ses fichiers seront retirés de la bibliothèque et tout téléchargement arrêté."
+delete_yes_button: Oui, supprimer
+delete_no_button: "Non"
+deleted: "🗑 {title} supprimé."
+delete_failed: Impossible de supprimer. Réessayez plus tard.
+delete_not_yours: Seul un administrateur peut supprimer un film ajouté par quelqu'un d'autre.

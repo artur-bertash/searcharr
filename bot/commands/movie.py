@@ -70,8 +70,7 @@ async def movie_command(update, context, bot):
     # Fork: search in the user's language (its own Radarr); ask for one first.
     lang = languages.language_for(update.message.from_user.id)
     if lang is None:
-        await send_language_picker(update.message, update.message.from_user.id,
-                                   translate("choose_language_first"))
+        await send_language_picker(update.message, update.message.from_user.id, "choose_language_first")
         return
     results = bot.service("radarr", lang).lookup_movie(title)
     if lang != languages.DEFAULT:

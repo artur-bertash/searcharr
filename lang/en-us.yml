@@ -61,11 +61,9 @@ no_features: Sorry, but all of my features are currently disabled.
 admin_help: Since you are an admin, you can also use {commands} to manage users.
 
 # Fork: languages and season/episode picking
-choose_language_first: Pick the language your downloads go to first, then search again.
-language_prompt: Which language should your searches and downloads use?
-language_current: "Now: {language}"
-language_set: "Language set to {language}. Now find something with /movie <title> or /series <title>. Change it any time with /language."
-language_single: Only one language is set up, so there is nothing to choose.
+choose_language_first: "Choose the language movies and series are downloaded in (🎬) first, then search again."
+language_prompt: "Choose the bot's language (💬) and the language movies and series are downloaded in (🎬)."
+language_set: "Saved. Find something with /movie <title> or /series <title>. Change languages any time with /language."
 get_what: What do you want from {title}?
 whole_series_button: Whole series
 season_button: Season {season}
@@ -92,7 +90,7 @@ refresh_button: 🔄 Refresh
 refreshed: Updated
 card_hint: Updates by itself.
 card_done_hint: Watch it in Jellyfin.
-language_after_login: Which language should your downloads be in? You can change it any time with /language.
+language_after_login: "Welcome! Choose the bot's language (💬) and the language movies and series are downloaded in (🎬). You can change both any time with /language."
 delete_button: 🗑 Delete
 delete_confirm: "Delete {title}? Its files are removed from the library and any download is stopped."
 delete_yes_button: Yes, delete
@@ -100,3 +98,5 @@ delete_no_button: "No"
 deleted: "🗑 {title} deleted."
 delete_failed: Could not delete it. Try again later.
 delete_not_yours: Only an admin can delete a movie someone else added.
+language_ui_line: "💬 Bot: {language}"
+language_movie_line: "🎬 Movies and series: {language}"

@@ -12,10 +12,10 @@ from bot.commands.language import send_language_picker
 
 async def offer_language(message, force=False):
     """Fork: right after login, ask which language downloads go to (changeable with /language)."""
-    if len(languages.configured()) < 2:
-        return
-    if force or not languages.get_user_language(message.from_user.id):
-        await send_language_picker(message, message.from_user.id, translate("language_after_login"))
+    uid = message.from_user.id
+    if force or not languages.get_user_ui(uid) or (
+            len(languages.configured()) > 1 and not languages.get_user_language(uid)):
+        await send_language_picker(message, uid, "language_after_login")
 from bot.utils.text import strip_entities, translate
 from bot.utils.log import set_up_logger
 import settings
