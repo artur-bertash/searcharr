@@ -36,6 +36,8 @@ class Radarr(ApiClient):
                 "overview": x.get("overview", "No overview available."),
                 "status": x.get("status", "Unknown Status"),
                 "inCinemas": x.get("inCinemas"),
+                "digitalRelease": x.get("digitalRelease"),  # fork: is a copy out yet (trending)
+                "physicalRelease": x.get("physicalRelease"),
                 "remotePoster": x.get(
                     "remotePoster",
                     "https://artworks.thetvdb.com/banners/images/missing/movie.jpg",

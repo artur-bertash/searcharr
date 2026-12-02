@@ -73,3 +73,4 @@ agent_model = "qwen/qwen3.8-27b"
 agent_models = ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]  # tried in order; a model out of its daily allowance is skipped
 agent_daily_limit = 40  # messages per user per day (admins: no limit)
 
+tmdb_api_key = ""  # Fork: TMDB v3 API key for /trending (and the agent's "what's popular?")

@@ -112,3 +112,4 @@ progress_stalled: "⏳ {title}: {pct}%, чекаю на роздавачів"
 unit_day: дн
 unit_hour: год
 unit_min: хв
+trending_none: Зараз не вдалося отримати популярні фільми. Спробуйте пізніше.

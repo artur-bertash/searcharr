@@ -15,6 +15,7 @@ from bot.commands.movie import movie_command
 from bot.commands.users import users_command
 from bot.commands.language import language_command
 from bot.commands.downloads import downloads_command
+from bot.commands.trending import trending_command
 
 
 def register_commands(application, bot):
@@ -76,4 +77,11 @@ def register_commands(application, bot):
         application.add_handler(
             CommandHandler(cmd, lambda update, context: downloads_command(update, context, bot))
         )
+
+    # Fork: this week's popular movies
+    if bot.radarr:
+        for cmd in getattr(settings, "searcharr_trending_command_aliases", ["trending", "popular"]):
+            application.add_handler(
+                CommandHandler(cmd, lambda update, context: trending_command(update, context, bot))
+            )
 

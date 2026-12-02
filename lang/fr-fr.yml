@@ -112,3 +112,4 @@ progress_stalled: "⏳ {title} : {pct} %, en attente de sources"
 unit_day: j
 unit_hour: h
 unit_min: min
+trending_none: "Impossible d'obtenir les films populaires pour l'instant. Réessayez plus tard."

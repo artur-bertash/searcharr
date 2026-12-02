@@ -114,3 +114,4 @@ progress_stalled: "⏳ {title}: {pct}%, waiting for seeders"
 unit_day: d
 unit_hour: h
 unit_min: min
+trending_none: Could not get the popular movies right now. Try again later.

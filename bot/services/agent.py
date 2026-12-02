@@ -53,6 +53,10 @@ TOOLS = [
                 "'season 3 episode 5' is 'episode:3:5'). Movies: omit.")}},
             "required": ["ref"]}}},
     {"type": "function", "function": {
+        "name": "trending",
+        "description": "This week's popular movies that can be downloaded now, with refs to propose.",
+        "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {
         "name": "progress",
         "description": "What this user got through the bot and how far each download is.",
         "parameters": {"type": "object", "properties": {}}}},
@@ -100,6 +104,8 @@ def _system(user_id):
         "- For a series the user didn't narrow down, use scope 'all'. 'first season' means season:1.\n"
         "- Never claim something was added unless propose returned that it was.\n"
         "- Use progress when asked how downloads are going; delete only when asked to delete.\n"
+        "- When asked what's popular or for ideas, call trending, list a few titles briefly, and propose "
+        "the one the user picks.\n"
         "- If a request is not about getting, checking or deleting movies/series, say briefly what you can do.\n"
         f"- Reply very briefly, in {label_of(ui)}, as plain text (no Markdown, no ** or #)."
     )
@@ -303,6 +309,15 @@ class Agent:
                     s.results[ref] = (kind, r)
                     out.append(_compact(kind, r, ref))
                 return json.dumps(out or "No results.", ensure_ascii=False)
+            if name == "trending":
+                from bot.commands.trending import trending
+                found = await asyncio.to_thread(trending, self.bot, lang, user.id)
+                out = []
+                for r in found:
+                    ref = f"m{len(s.results) + 1}"
+                    s.results[ref] = ("movie", r)
+                    out.append(_compact("movie", r, ref))
+                return json.dumps(out or "Nothing found.", ensure_ascii=False)
             if name == "progress":
                 return await asyncio.to_thread(downloads_text, self.bot, user.id)
             if name in ("propose", "delete"):
