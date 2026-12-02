@@ -48,7 +48,7 @@
   #sheet .who b { color: var(--hint); font-weight: 500; }
   #sheet .note { margin-top: 12px; color: var(--hint); }
   #sheet a { color: var(--accent); }
-  #sheet .video { margin-top: 14px; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #000; }
+  #sheet .video { aspect-ratio: 16/9; background: #000; }
   #sheet .video iframe { width: 100%; height: 100%; border: 0; display: block; }
 </style>
 </head>
@@ -127,15 +127,17 @@ async function open(id) {
     const m = current = await api(`/api/movie/${id}`);
     const meta = [m.year, m.genres.join(", "), m.runtime ? `${m.runtime} min` : "", m.rating ? `★ ${m.rating} (${m.votes})` : ""]
       .filter(Boolean).join(" · ");
-    sheet.innerHTML = (m.backdrop ? `<img class="bd" src="${m.backdrop}">` : "") +
+    const top = m.trailer
+      ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(new URL(m.trailer).searchParams.get("v"))}?playsinline=1&rel=0" ` +
+        `allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`
+      : m.backdrop ? `<img class="bd" src="${m.backdrop}">` : "";
+    sheet.innerHTML = top +
       `<div class="in"><h2>${esc(m.title)}</h2><div class="meta">${esc(meta)}</div>` +
       (m.tagline ? `<div class="tag">${esc(m.tagline)}</div>` : "") +
       `<div class="ov">${esc(m.overview)}</div>` +
       (m.director ? `<div class="who"><b>${esc(S.webapp_director)}:</b> ${esc(m.director)}</div>` : "") +
       (m.cast.length ? `<div class="who"><b>${esc(S.webapp_cast)}:</b> ${esc(m.cast.join(", "))}</div>` : "") +
-      (m.trailer ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(new URL(m.trailer).searchParams.get("v"))}?playsinline=1&rel=0" ` +
-        `allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>` +
-        `<div class="who"><a href="#" id="trailer">▶ ${esc(S.webapp_trailer)} (YouTube)</a></div>` : "") +
+      (m.trailer ? `<div class="who"><a href="#" id="trailer">▶ ${esc(S.webapp_trailer)} (YouTube)</a></div>` : "") +
       (m.in_library ? `<div class="note">✓ ${esc(S.webapp_in_library)}</div>` :
         !m.out_yet ? `<div class="note">${esc(S.webapp_not_out)}</div>` : "") + `</div>`;
     if (m.trailer) document.getElementById("trailer").onclick = e => { e.preventDefault(); tg.openLink(m.trailer); };
