@@ -19,7 +19,7 @@ from telegram.error import BadRequest
 
 from bot.services.progress import downloads_text, start_card_for
 from bot.utils import languages, tracking
-from bot.utils.auth import authenticated
+from bot.utils.auth import authenticated, get_users, remove_user, update_admin_access
 from bot.utils.log import set_up_logger
 from bot.utils.text import translate
 from config.language import label_of, current_ui
@@ -60,6 +60,21 @@ TOOLS = [
         "name": "progress",
         "description": "What this user got through the bot and how far each download is.",
         "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {
+        "name": "set_language",
+        "description": ("Change the user's languages. movie_language: the library movies and series are "
+                        "downloaded into. interface_language: the language the bot talks in. Give either or both."),
+        "parameters": {"type": "object", "properties": {
+            "movie_language": {"type": "string", "description": "One of the codes listed in the system message"},
+            "interface_language": {"type": "string", "description": "One of the codes listed in the system message"}}}}},
+    {"type": "function", "function": {
+        "name": "users",
+        "description": ("Admins only. List the bot's users, or change one: remove (takes their access away), "
+                        "make_admin, remove_admin. Identify the user by id or username from the list."),
+        "parameters": {"type": "object", "properties": {
+            "action": {"type": "string", "enum": ["list", "remove", "make_admin", "remove_admin"]},
+            "user": {"type": "string"}},
+            "required": ["action"]}}},
     {"type": "function", "function": {
         "name": "delete",
         "description": "Ask the user to confirm deleting a movie already in the library (ref from search), files included.",
@@ -107,6 +122,10 @@ def _system(user_id):
         "- When asked what's popular or for ideas, call trending, list a few titles briefly, and propose "
         "the one the user picks.\n"
         "- If a request is not about getting, checking or deleting movies/series, say briefly what you can do.\n"
+        "- You can also change the user's languages (set_language) and, for admins, manage users (users).\n"
+        f"- Movie languages: {', '.join(f'{c} ({languages.name_of(c)})' for c in languages.configured())}. "
+        f"Interface languages: {', '.join(f'{c} ({label_of(c)})' for c in languages.interface_languages())}.\n"
+        f"- This user is {'an admin' if authenticated(user_id) == 2 else 'not an admin'}.\n"
         f"- Reply very briefly, in {label_of(ui)}, as plain text (no Markdown, no ** or #)."
     )
 
@@ -320,6 +339,41 @@ class Agent:
                 return json.dumps(out or "Nothing found.", ensure_ascii=False)
             if name == "progress":
                 return await asyncio.to_thread(downloads_text, self.bot, user.id)
+            if name == "set_language":
+                done = []
+                movie, ui = args.get("movie_language"), args.get("interface_language")
+                if movie:
+                    if movie not in languages.configured():
+                        return f"Unknown movie language {movie!r}."
+                    languages.set_user_language(user.id, movie)
+                    s.results.clear()  # earlier search results belong to the old library
+                    done.append(f"movie language is now {languages.name_of(movie)}; search again for titles")
+                if ui:
+                    if ui not in languages.interface_languages():
+                        return f"Unknown interface language {ui!r}."
+                    languages.set_user_ui(user.id, ui)
+                    languages.use_ui_of(user.id)  # buttons and cards switch at once
+                    done.append(f"interface language is now {label_of(ui)}; reply in it")
+                return "; ".join(done) or "Nothing to change."
+            if name == "users":
+                if authenticated(user.id) != 2:
+                    return "Not allowed: only admins manage users."
+                people = get_users()
+                if args.get("action", "list") == "list":
+                    return json.dumps([{"id": u["id"], "username": u["username"], "admin": bool(u["admin"])}
+                                       for u in people], ensure_ascii=False)
+                who = str(args.get("user", "")).lstrip("@").lower()
+                match = [u for u in people if str(u["id"]) == who or str(u["username"]).lower() == who]
+                if len(match) != 1:
+                    return "No single user matches; list the users first."
+                target = match[0]["id"]
+                if target == user.id and args["action"] != "make_admin":
+                    return "Refused: you can't remove your own access or admin rights here."
+                if args["action"] == "remove":
+                    remove_user(target)
+                else:
+                    update_admin_access(target, 1 if args["action"] == "make_admin" else "")
+                return f"Done: {args['action']} for {match[0]['username']} ({target})."
             if name in ("propose", "delete"):
                 ref = args.get("ref", "")
                 if ref not in s.results:
