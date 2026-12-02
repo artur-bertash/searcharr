@@ -338,3 +338,15 @@ class ApiClient(object):
         if r.status_code not in [200, 201, 202, 204]:
             r.raise_for_status()
         return r.json() if r.content else {}
+
+    def _api_delete(self, endpoint, params={}):
+        """Fork: DELETE request (removing a movie and its files)."""
+        url = self.api_url.format(endpoint=endpoint)
+        for k, v in params.items():
+            url += f"&{k}={v}"
+        self.logger.debug(f"Submitting DELETE request: [{url}]")
+        r = requests.delete(url)
+        if r.status_code not in [200, 202, 204]:
+            r.raise_for_status()
+        return True
+

@@ -168,6 +168,13 @@ def prepare_response(
                     callback_data=f"{cid}^^^{i}^^^noop",
                 ),
             )
+            if kind == "movie":  # Fork: remove it again
+                keyboardActRow.append(
+                    InlineKeyboardButton(
+                        translate("delete_button"),
+                        callback_data=f"{cid}^^^{i}^^^delete",
+                    ),
+                )
     
     # Add cancel button
     keyboardActRow.append(

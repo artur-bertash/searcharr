@@ -77,3 +77,19 @@ def open_requests():
 def update(req_id, **fields):
     sets = ", ".join(f"{k}=?" for k in fields)
     return execute_insert(f"UPDATE requests SET {sets} WHERE id=?", (*fields.values(), req_id))
+
+
+def added_by(user_id, lang, kind, arr_id):
+    """Whether this user got it through the bot."""
+    con, cur = get_connection()
+    row = cur.execute("SELECT 1 FROM requests WHERE user_id=? AND lang=? AND kind=? AND arr_id=? LIMIT 1",
+                      (user_id, lang, kind, arr_id)).fetchone()
+    con.close()
+    return bool(row)
+
+
+def forget(lang, kind, arr_id):
+    """It was deleted: no more progress for it."""
+    return execute_insert("UPDATE requests SET done=1, last_text='deleted' WHERE lang=? AND kind=? AND arr_id=?",
+                          (lang, kind, arr_id))
+

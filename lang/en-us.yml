@@ -93,3 +93,10 @@ refreshed: Updated
 card_hint: Updates by itself.
 card_done_hint: Watch it in Jellyfin.
 language_after_login: Which language should your downloads be in? You can change it any time with /language.
+delete_button: 🗑 Delete
+delete_confirm: "Delete {title}? Its files are removed from the library and any download is stopped."
+delete_yes_button: Yes, delete
+delete_no_button: "No"
+deleted: "🗑 {title} deleted."
+delete_failed: Could not delete it. Try again later.
+delete_not_yours: Only an admin can delete a movie someone else added.

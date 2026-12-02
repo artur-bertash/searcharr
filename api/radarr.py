@@ -120,3 +120,12 @@ class Radarr(ApiClient):
         """The movie's downloads in progress."""
         return self._api_get("queue/details", {"movieId": movie_id}) or []
 
+    def delete_movie(self, movie_id):
+        """Stop its downloads, then remove the movie and its files."""
+        for q in self.get_queue(movie_id):
+            try:
+                self._api_delete(f"queue/{q['id']}", {"removeFromClient": "true", "blocklist": "false"})
+            except Exception as e:
+                self.logger.warning(f"Could not remove download {q.get('id')}: {e}")
+        return self._api_delete(f"movie/{movie_id}", {"deleteFiles": "true", "addImportExclusion": "false"})
+

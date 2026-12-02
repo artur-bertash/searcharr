@@ -10,6 +10,9 @@ from bot.utils.formatting import prepare_response
 from bot.utils.text import translate
 from bot.utils.log import set_up_logger
 from bot.services.progress import start_card
+from bot.utils import tracking
+from bot.utils.auth import authenticated
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from bot.callbacks.base import (
     handle_navigation,
     handle_cancel,
@@ -55,6 +58,8 @@ async def handle_radarr_callback(update, context, bot, convo, cid, i, op, op_fla
         await handle_add_movie(update, context, bot, convo, cid, i, op_flags)
     elif op == "prev" or op == "next":
         await handle_navigation(update, context, "movie", convo, cid, i, op)
+    elif op in ("delete", "delete_yes", "delete_no"):
+        await handle_delete_movie(update, context, bot, convo, cid, i, op)
     elif op == "cancel" or op == "done":
         await handle_cancel(update, context, convo, cid, i, op)
     else:
@@ -167,4 +172,41 @@ async def handle_add_movie(update, context, bot, convo, cid, i, op_flags):
             translate("unknown_error_adding", kind="movie")
         )
     
+    await query.answer()
+
+
+async def handle_delete_movie(update, context, bot, convo, cid, i, op):
+    """Fork: delete a movie already added (asks first). Admins can delete any movie; others only
+    what they got through the bot."""
+    query = update.callback_query
+    r = convo["results"][i]
+    lang = get_add_data(cid).get("lang") or "default"
+    user_id = query.from_user.id
+    if not (authenticated(user_id) == 2 or tracking.added_by(user_id, lang, "movie", r["id"])):
+        await query.answer(translate("delete_not_yours"), show_alert=True)
+        return
+    if op == "delete_no":
+        reply_message, reply_markup = prepare_response("movie", r, cid, i, len(convo["results"]))
+        await update_media_message(query.message, r["remotePoster"], caption=reply_message,
+                                   reply_markup=reply_markup)
+        await query.answer()
+        return
+    if op == "delete":
+        keyboard = InlineKeyboardMarkup([[
+            InlineKeyboardButton(translate("delete_yes_button"), callback_data=f"{cid}^^^{i}^^^delete_yes"),
+            InlineKeyboardButton(translate("delete_no_button"), callback_data=f"{cid}^^^{i}^^^delete_no"),
+        ]])
+        await update_media_message(query.message, r["remotePoster"],
+                                   caption=translate("delete_confirm", title=r["title"]), reply_markup=keyboard)
+        await query.answer()
+        return
+    try:
+        bot.service("radarr", lang).delete_movie(r["id"])
+    except Exception as e:
+        logger.error(f"Error deleting movie {r['id']}: {e}")
+        await query.answer(translate("delete_failed"), show_alert=True)
+        return
+    tracking.forget(lang, "movie", r["id"])
+    delete_conversation(cid)
+    await query.message.edit_caption(caption=translate("deleted", title=r["title"]), reply_markup=None)
     await query.answer()
