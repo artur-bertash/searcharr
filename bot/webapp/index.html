@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Movies</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #fff); --text: var(--tg-theme-text-color, #111);
+    --hint: var(--tg-theme-hint-color, #888); --accent: var(--tg-theme-button-color, #2481cc);
+    --accent-text: var(--tg-theme-button-text-color, #fff);
+    --card: var(--tg-theme-secondary-bg-color, #f1f1f4);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 12px 8px; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .tabs button, select { border: 0; border-radius: 16px; padding: 6px 12px; font: inherit; white-space: nowrap;
+                 background: var(--card); color: var(--text); }
+  .tabs button.on { background: var(--accent); color: var(--accent-text); }
+  input[type=search] { width: 100%; margin-top: 8px; border: 0; border-radius: 10px; padding: 9px 12px;
+                       font: inherit; background: var(--card); color: var(--text); outline: none; }
+  .lang { color: var(--hint); font-size: 13px; margin-top: 6px; }
+  main { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 4px 12px 24px; }
+  .m { position: relative; cursor: pointer; }
+  .m img, .m .ph { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 8px; background: var(--card);
+                   display: block; }
+  .m .t { font-size: 12.5px; margin-top: 4px; overflow: hidden; display: -webkit-box;
+          -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .m .y { color: var(--hint); font-size: 12px; }
+  .badge { position: absolute; top: 5px; left: 5px; background: rgba(0,0,0,.65); color: #fff;
+           font-size: 11.5px; padding: 1px 6px; border-radius: 6px; }
+  .have { position: absolute; top: 5px; right: 5px; background: #2ea043; color: #fff;
+          font-size: 11.5px; padding: 1px 6px; border-radius: 6px; }
+  #more { grid-column: 1 / -1; margin: 6px auto 0; border: 0; border-radius: 16px; padding: 8px 18px;
+          background: var(--card); color: var(--text); font: inherit; }
+  .msg { grid-column: 1 / -1; text-align: center; color: var(--hint); padding: 40px 0; }
+  #sheet { position: fixed; inset: 0; z-index: 5; background: var(--bg); overflow-y: auto; display: none; }
+  #sheet .bd { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: var(--card); }
+  #sheet .in { padding: 14px 16px 90px; }
+  #sheet h2 { margin: 0 0 4px; font-size: 21px; }
+  #sheet .meta { color: var(--hint); font-size: 13.5px; }
+  #sheet .tag { font-style: italic; margin-top: 10px; }
+  #sheet .ov { margin-top: 10px; }
+  #sheet .who { margin-top: 10px; font-size: 14px; }
+  #sheet .who b { color: var(--hint); font-weight: 500; }
+  #sheet .note { margin-top: 12px; color: var(--hint); }
+  #sheet a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div class="tabs" id="tabs"></div>
+  <input type="search" id="q" enterkeyhint="search">
+  <div class="lang" id="lang"></div>
+</header>
+<main id="grid"></main>
+<div id="sheet"></div>
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+const S = {}; let state = { tab: "trending", genre: "", q: "", page: 1 }; let current = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "X-Init-Data": tg.initData, "Content-Type": "application/json" } });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || S.webapp_error || "Error");
+  return data;
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function tabs(genres) {
+  const el = document.getElementById("tabs");
+  const items = [["trending", S.webapp_trending], ["popular", S.webapp_popular], ["top", S.webapp_top]];
+  el.innerHTML = items.map(([k, t]) => `<button data-tab="${k}">${esc(t)}</button>`).join("") +
+    `<select id="genre"><option value="">${esc(S.webapp_all_genres)}</option>` +
+    genres.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("") + `</select>`;
+  el.querySelectorAll("button").forEach(b => b.onclick = () => { state = { tab: b.dataset.tab, genre: "", q: "", page: 1 };
+    document.getElementById("q").value = ""; document.getElementById("genre").value = ""; load(); });
+  document.getElementById("genre").onchange = e => { state = { tab: "", genre: e.target.value, q: "", page: 1 };
+    document.getElementById("q").value = ""; load(); };
+}
+
+function mark() {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === state.tab));
+}
+
+async function load(append = false) {
+  mark();
+  const grid = document.getElementById("grid");
+  if (!append) { grid.innerHTML = `<div class="msg">…</div>`; window.scrollTo(0, 0); }
+  const p = new URLSearchParams({ tab: state.tab, page: state.page });
+  if (state.genre) p.set("genre", state.genre);
+  if (state.q) p.set("q", state.q);
+  try {
+    const d = await api(`/api/movies?${p}`);
+    if (!append) grid.innerHTML = "";
+    document.getElementById("more")?.remove();
+    for (const m of d.results) {
+      const el = document.createElement("div"); el.className = "m";
+      el.innerHTML = (m.poster ? `<img loading="lazy" src="${m.poster}">` : `<div class="ph"></div>`) +
+        (m.rating ? `<span class="badge">★ ${m.rating}</span>` : "") +
+        (m.in_library ? `<span class="have">✓</span>` : "") +
+        `<div class="t">${esc(m.title)}</div><div class="y">${esc(m.year)}</div>`;
+      el.onclick = () => open(m.id);
+      grid.appendChild(el);
+    }
+    if (!d.results.length && !append) grid.innerHTML = `<div class="msg">—</div>`;
+    if (d.more) {
+      const b = document.createElement("button"); b.id = "more"; b.textContent = S.webapp_more;
+      b.onclick = () => { state.page++; load(true); }; grid.appendChild(b);
+    }
+  } catch (e) { grid.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+}
+
+async function open(id) {
+  const sheet = document.getElementById("sheet");
+  sheet.innerHTML = `<div class="in"><div class="msg">…</div></div>`; sheet.style.display = "block"; sheet.scrollTo(0, 0);
+  tg.BackButton.show();
+  try {
+    const m = current = await api(`/api/movie/${id}`);
+    const meta = [m.year, m.genres.join(", "), m.runtime ? `${m.runtime} min` : "", m.rating ? `★ ${m.rating} (${m.votes})` : ""]
+      .filter(Boolean).join(" · ");
+    sheet.innerHTML = (m.backdrop ? `<img class="bd" src="${m.backdrop}">` : "") +
+      `<div class="in"><h2>${esc(m.title)}</h2><div class="meta">${esc(meta)}</div>` +
+      (m.tagline ? `<div class="tag">${esc(m.tagline)}</div>` : "") +
+      `<div class="ov">${esc(m.overview)}</div>` +
+      (m.director ? `<div class="who"><b>${esc(S.webapp_director)}:</b> ${esc(m.director)}</div>` : "") +
+      (m.cast.length ? `<div class="who"><b>${esc(S.webapp_cast)}:</b> ${esc(m.cast.join(", "))}</div>` : "") +
+      (m.trailer ? `<div class="who"><a href="#" id="trailer">▶ ${esc(S.webapp_trailer)}</a></div>` : "") +
+      (m.in_library ? `<div class="note">✓ ${esc(S.webapp_in_library)}</div>` :
+        !m.out_yet ? `<div class="note">${esc(S.webapp_not_out)}</div>` : "") + `</div>`;
+    if (m.trailer) document.getElementById("trailer").onclick = e => { e.preventDefault(); tg.openLink(m.trailer); };
+    if (!m.in_library && m.out_yet) { tg.MainButton.setText(S.webapp_download); tg.MainButton.show(); }
+    else tg.MainButton.hide();
+  } catch (e) { sheet.innerHTML = `<div class="in"><div class="msg">${esc(e.message)}</div></div>`; }
+}
+
+function close() {
+  document.getElementById("sheet").style.display = "none";
+  tg.BackButton.hide(); tg.MainButton.hide(); current = null;
+}
+
+tg.BackButton.onClick(close);
+tg.MainButton.onClick(async () => {
+  if (!current) return;
+  tg.MainButton.showProgress();
+  try {
+    await api("/api/get", { method: "POST", body: JSON.stringify({ id: current.id }) });
+    tg.HapticFeedback.notificationOccurred("success");
+    tg.MainButton.hideProgress(); tg.MainButton.hide();
+    tg.showAlert(S.webapp_added);
+    close(); load();
+  } catch (e) { tg.MainButton.hideProgress(); tg.showAlert(e.message); }
+});
+
+let timer;
+document.getElementById("q").oninput = e => {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    const q = e.target.value.trim();
+    state = q ? { tab: "", genre: "", q, page: 1 } : { tab: "trending", genre: "", q: "", page: 1 };
+    load();
+  }, 400);
+};
+
+(async () => {
+  try {
+    const me = await api("/api/me");
+    Object.assign(S, me.strings);
+    document.getElementById("q").placeholder = S.webapp_search;
+    document.getElementById("lang").textContent = me.language ? `🎬 ${me.language}` : S.webapp_no_language;
+    tabs(me.genres); load();
+  } catch (e) { document.getElementById("grid").innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>

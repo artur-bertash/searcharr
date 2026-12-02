@@ -74,3 +74,6 @@ agent_models = ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 agent_daily_limit = 40  # messages per user per day (admins: no limit)
 
 tmdb_api_key = ""  # Fork: TMDB v3 API key for /trending (and the agent's "what's popular?")
+webapp_url = ""  # Fork: public HTTPS address of the Mini App (movie browser inside Telegram), e.g. https://pick.example.com
+webapp_port = 8020  # where the bot serves it; point webapp_url at this port (reverse proxy or tunnel)
+

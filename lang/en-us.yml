@@ -115,3 +115,20 @@ unit_day: d
 unit_hour: h
 unit_min: min
 trending_none: Could not get the popular movies right now. Try again later.
+webapp_menu: Movies
+webapp_open: 🎬 Browse all in the app
+webapp_trending: Trending
+webapp_popular: Popular
+webapp_top: Top rated
+webapp_all_genres: All genres
+webapp_search: Search movies
+webapp_download: Download
+webapp_in_library: Already in your library
+webapp_not_out: Not out digitally yet, so it can't be downloaded.
+webapp_added: Added! Its progress is in the chat.
+webapp_trailer: Trailer
+webapp_director: Director
+webapp_cast: Cast
+webapp_more: More
+webapp_no_language: Choose your movie language in the bot first (/language).
+webapp_error: Something went wrong. Try again.

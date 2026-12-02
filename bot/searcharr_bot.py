@@ -140,7 +140,9 @@ class SearcharrBot:
         # Fork: a background check that tells users what became ready
         async def start_watch(app):
             from bot.services.progress import watch
+            from bot.webapp.server import start as start_webapp
             app.create_task(watch(app, self))
+            await start_webapp(self, app)  # the Mini App, when webapp_url is set
 
         application = (ApplicationBuilder().token(self.token).job_queue(None)
                        .post_init(start_watch).build())

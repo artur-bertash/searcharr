@@ -113,3 +113,20 @@ unit_day: j
 unit_hour: h
 unit_min: min
 trending_none: "Impossible d'obtenir les films populaires pour l'instant. Réessayez plus tard."
+webapp_menu: Films
+webapp_open: 🎬 Tout voir dans l'appli
+webapp_trending: Tendances
+webapp_popular: Populaires
+webapp_top: Mieux notés
+webapp_all_genres: Tous les genres
+webapp_search: Chercher un film
+webapp_download: Télécharger
+webapp_in_library: Déjà dans votre bibliothèque
+webapp_not_out: Pas encore sorti en numérique, impossible de le télécharger.
+webapp_added: Ajouté ! La progression est dans le chat.
+webapp_trailer: Bande-annonce
+webapp_director: Réalisation
+webapp_cast: Avec
+webapp_more: Plus
+webapp_no_language: Choisissez d'abord la langue des films dans le bot (/language).
+webapp_error: Une erreur s'est produite. Réessayez.

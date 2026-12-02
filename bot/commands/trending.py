@@ -87,6 +87,10 @@ async def trending_command(update, context, bot):
         update_add_data(cid, "lang", lang)
     r = results[0]
     text, markup = prepare_response("movie", r, cid, 0, len(results))
+    if getattr(settings, "webapp_url", ""):  # Fork: browse them all in the Mini App
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+        markup = InlineKeyboardMarkup(list(markup.inline_keyboard) + [[InlineKeyboardButton(
+            translate("webapp_open"), web_app=WebAppInfo(url=settings.webapp_url))]])
     try:
         await context.bot.sendPhoto(chat_id=msg.chat.id, photo=r["remotePoster"], caption=text, reply_markup=markup)
     except BadRequest:

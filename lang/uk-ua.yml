@@ -113,3 +113,20 @@ unit_day: дн
 unit_hour: год
 unit_min: хв
 trending_none: Зараз не вдалося отримати популярні фільми. Спробуйте пізніше.
+webapp_menu: Фільми
+webapp_open: 🎬 Переглянути все в застосунку
+webapp_trending: У тренді
+webapp_popular: Популярні
+webapp_top: Найкращі
+webapp_all_genres: Усі жанри
+webapp_search: Пошук фільмів
+webapp_download: Завантажити
+webapp_in_library: Уже є у вашій бібліотеці
+webapp_not_out: Ще не вийшов у цифрі, тож завантажити поки не можна.
+webapp_added: Додано! Прогрес — у чаті.
+webapp_trailer: Трейлер
+webapp_director: Режисер
+webapp_cast: У ролях
+webapp_more: Ще
+webapp_no_language: Спершу оберіть мову фільмів у боті (/language).
+webapp_error: Щось пішло не так. Спробуйте ще раз.
