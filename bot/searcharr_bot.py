@@ -15,7 +15,7 @@ from bot.commands import register_commands
 from bot.callbacks import main_callback_handler
 import settings
 from config.language import load_language
-from bot.utils import languages
+from bot.utils import languages, tracking
 
 
 class SearcharrBot:
@@ -37,6 +37,7 @@ class SearcharrBot:
         # Initialize database
         init_db()
         languages.init_table()
+        tracking.init_table()
         
         # Load language
         self.lang = load_language()
@@ -136,7 +137,13 @@ class SearcharrBot:
         self.logger.info("Starting Searcharr bot...")
         
         # Build the application
-        application = ApplicationBuilder().token(self.token).job_queue(None).build()
+        # Fork: a background check that tells users what became ready
+        async def start_watch(app):
+            from bot.services.progress import watch
+            app.create_task(watch(app, self))
+
+        application = (ApplicationBuilder().token(self.token).job_queue(None)
+                       .post_init(start_watch).build())
         
         # Register command handlers from each module
         register_commands(application, self)

@@ -110,3 +110,13 @@ class Radarr(ApiClient):
         }
 
         return self._api_post("movie", params)
+
+    # ---- Fork: progress ---------------------------------------------------------------
+
+    def get_movie(self, movie_id):
+        return self._api_get(f"movie/{movie_id}", {})
+
+    def get_queue(self, movie_id):
+        """The movie's downloads in progress."""
+        return self._api_get("queue/details", {"movieId": movie_id}) or []
+

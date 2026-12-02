@@ -77,3 +77,14 @@ no_episodes_yet: Sonarr has not listed the episodes yet. Try again in a minute.
 getting_series: Getting all of {title}. Sonarr searches season by season, so season packs are used.
 getting_season: Getting {title} season {season} (one season search, so season packs are found).
 getting_episode: Getting {title} {episode}.
+
+# Fork: progress
+see_downloads: "Progress: /downloads. I'll message you when it's ready."
+progress_none: Nothing got through the bot yet. Find something with /movie or /series.
+progress_ready: "✅ {title}: ready"
+progress_downloading: "⬇️ {title}: {pct}%, {left} left"
+progress_searching: "🔍 {title}: searching"
+progress_unknown: "❔ {title}: can't check right now"
+progress_episodes_ready: episodes ready
+notify_ready: "✅ {title} is ready. Watch it in Jellyfin."
+notify_not_found: "🔍 Nothing found yet for {title}. It keeps searching and grabs it as soon as a release appears; /downloads shows where it is."

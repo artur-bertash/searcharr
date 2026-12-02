@@ -222,3 +222,8 @@ class Sonarr(ApiClient):
     def search_episodes(self, episode_ids):
         """Search for single episodes."""
         return self._api_post("command", {"name": "EpisodeSearch", "episodeIds": episode_ids})
+
+    def get_queue(self, series_id):
+        """The series' downloads in progress (one item per episode)."""
+        return self._api_get("queue/details", {"seriesId": series_id}) or []
+

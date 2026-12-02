@@ -9,6 +9,7 @@ from bot.utils.conversation import get_add_data, update_add_data, delete_convers
 from bot.utils.formatting import prepare_response
 from bot.utils.text import translate
 from bot.utils.log import set_up_logger
+from bot.utils import tracking
 from bot.callbacks.base import (
     handle_navigation,
     handle_cancel,
@@ -315,7 +316,10 @@ async def get_what(query, service, r, cid, i, series_id, what):
         await query.message.reply_text(translate("unknown_error_adding", kind="series"))
         await query.answer()
         return
+    tracking.add_request(query.from_user.id, query.message.chat.id,
+                         get_add_data(cid).get("lang") or "default", "series", series_id,
+                         what, r["title"])
     delete_conversation(cid)
-    await query.message.reply_text(done)
+    await query.message.reply_text(done + "\n" + translate("see_downloads"))
     await query.message.delete()
     await query.answer()

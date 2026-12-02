@@ -14,6 +14,7 @@ from bot.commands.series import series_command
 from bot.commands.movie import movie_command
 from bot.commands.users import users_command
 from bot.commands.language import language_command
+from bot.commands.downloads import downloads_command
 
 
 def register_commands(application, bot):
@@ -68,3 +69,11 @@ def register_commands(application, bot):
         application.add_handler(
             CommandHandler(cmd, lambda update, context: language_command(update, context, bot))
         )
+
+    # Fork: progress of what you got
+    for cmd in getattr(settings, "searcharr_downloads_command_aliases", ["downloads", "d"]):
+        logger.debug(f"Registering [/{cmd}] as a downloads command")
+        application.add_handler(
+            CommandHandler(cmd, lambda update, context: downloads_command(update, context, bot))
+        )
+
