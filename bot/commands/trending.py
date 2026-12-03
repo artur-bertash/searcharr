@@ -1,7 +1,8 @@
 """
 Searcharr (fork)
 /trending: this week's popular movies (TMDB), titles and overviews in the user's interface
-language, only those already out digitally or on disc. Shown like a /movie search: ◀ ▶, Add.
+language, only those already out digitally or on disc. With the Mini App set up (webapp_url) it
+replies with a button that opens it; otherwise they're shown like a /movie search: ◀ ▶, Add.
 """
 from datetime import datetime, timezone
 
@@ -72,6 +73,12 @@ async def trending_command(update, context, bot):
         from bot.commands.language import send_language_picker
         await send_language_picker(msg, uid, "choose_language_first")
         return
+    if getattr(settings, "webapp_url", ""):  # Fork: the Mini App shows them far better than ◀ ▶ in the chat
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+        await msg.reply_text(translate("webapp_popular_here"), reply_markup=InlineKeyboardMarkup(
+            [[InlineKeyboardButton(translate("webapp_open"), web_app=WebAppInfo(
+                url=f"{settings.webapp_url.rstrip('/')}/?tab=trending"))]]))
+        return
     await context.bot.send_chat_action(msg.chat.id, "upload_photo")
     try:
         results = await asyncio.to_thread(trending, bot, lang, uid)
@@ -87,10 +94,6 @@ async def trending_command(update, context, bot):
         update_add_data(cid, "lang", lang)
     r = results[0]
     text, markup = prepare_response("movie", r, cid, 0, len(results))
-    if getattr(settings, "webapp_url", ""):  # Fork: browse them all in the Mini App
-        from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
-        markup = InlineKeyboardMarkup(list(markup.inline_keyboard) + [[InlineKeyboardButton(
-            translate("webapp_open"), web_app=WebAppInfo(url=settings.webapp_url))]])
     try:
         await context.bot.sendPhoto(chat_id=msg.chat.id, photo=r["remotePoster"], caption=text, reply_markup=markup)
     except BadRequest:
