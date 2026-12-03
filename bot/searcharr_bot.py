@@ -143,6 +143,8 @@ class SearcharrBot:
             from bot.webapp.server import start as start_webapp
             app.create_task(watch(app, self))
             await start_webapp(self, app)  # the Mini App, when webapp_url is set
+            from bot.commands.menu import set_menu
+            await set_menu(self, app)  # the "/" list in Telegram
 
         application = (ApplicationBuilder().token(self.token).job_queue(None)
                        .post_init(start_watch).build())
