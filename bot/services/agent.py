@@ -14,6 +14,7 @@ import secrets
 import time
 
 import requests
+from bot.utils.tmdb import localize
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest
 
@@ -489,6 +490,7 @@ class Agent:
 
     async def _send_card(self, tg, s, chat_id, call_id, action, kind, r, scope, lang):
         token = secrets.token_hex(4)
+        r = await asyncio.to_thread(localize, kind, r)  # overview in the user's language
         head = translate("agent_confirm_delete" if action == "delete" else "agent_confirm")
         year = f" ({r['year']})" if r.get("year") else ""
         lines = [head, "", f"[{languages.name_of(lang)}] {r['title']}{year}"]

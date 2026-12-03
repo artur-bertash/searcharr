@@ -5,6 +5,7 @@ Message Formatting Utilities
 By Todd Roberts
 https://github.com/toddrob99/searcharr
 """
+from bot.utils.tmdb import localize
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from bot.utils.text import translate
@@ -202,7 +203,8 @@ def prepare_response(
     # Create reply markup
     reply_markup = InlineKeyboardMarkup(keyboard)
 
-    # Create message text based on content type
+    # Create message text based on content type (overview in the user's language: fork)
+    r = localize(kind, r)
     if kind == "series":
         reply_message = f"{r['title']}{' (' + str(r['year']) + ')' if r['year'] and str(r['year']) not in r['title'] else ''} - {r['seasonCount']} Season{'s' if r['seasonCount'] != 1 else ''}{' - ' + r['network'] if r['network'] else ''} - {r['status'].title()}\n\n{r['overview']}"[
             0:1024
