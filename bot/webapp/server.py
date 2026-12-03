@@ -63,7 +63,10 @@ def _in_library(bot, lang):
     cached = _library.get(lang)
     if cached and time.time() - cached[0] < 60:
         return cached[1]
-    ids = {m.get("tmdbId") for m in bot.service("radarr", lang)._api_get("movie", {}) or []}
+    radarr = bot.service("radarr", lang)
+    if radarr is None:  # this language's Radarr unreachable: show the films, none marked owned
+        return set()
+    ids = {m.get("tmdbId") for m in radarr._api_get("movie", {}) or []}
     _library[lang] = (time.time(), ids)
     return ids
 

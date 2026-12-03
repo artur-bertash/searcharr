@@ -89,7 +89,17 @@ class SearcharrBot:
             self.logger.info(f"{service_name.title()} is disabled in settings")
             return None
         
-        # Initialize service based on name
+        # Sonarr/Radarr may still be starting (they come up with the bot): retry for about
+        # two minutes instead of leaving this language without the service until a restart.
+        import time
+        for attempt in range(12):
+            client = self._try_service(service_name, verbose, opts)
+            if client is not None or attempt == 11:
+                return client
+            time.sleep(10)
+
+    def _try_service(self, service_name, verbose, opts=None):
+        """One attempt at a service client; None (logged) when it cannot be reached."""
         try:
             if service_name == "sonarr":
                 from bot.services.sonarr_service import configure_sonarr
@@ -110,8 +120,8 @@ class SearcharrBot:
                 return None
             
         except Exception as e:
+            # Not disabled for every language: one stack being down must not hide the others.
             self.logger.error(f"Failed to initialize {service_name.title()}: {e}")
-            setattr(settings, f"{service_name}_enabled", False)
             return None
     
     def _validate_settings(self):
