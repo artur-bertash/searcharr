@@ -78,6 +78,13 @@ TOOLS = [
             "user": {"type": "string"}},
             "required": ["action"]}}},
     {"type": "function", "function": {
+        "name": "download_video",
+        "description": ("Download a video from a link (YouTube, TikTok, Instagram, X/Twitter, Reddit, Facebook, "
+                        "Vimeo and most other sites) and send it into this chat. Not for movies or series."),
+        "parameters": {"type": "object", "properties": {
+            "url": {"type": "string", "description": "The full link the user gave"}},
+            "required": ["url"]}}},
+    {"type": "function", "function": {
         "name": "delete",
         "description": "Ask the user to confirm deleting a movie already in the library (ref from search), files included.",
         "parameters": {"type": "object", "properties": {"ref": {"type": "string"}}, "required": ["ref"]}}},
@@ -121,11 +128,14 @@ def _system(user_id):
         "- For a series the user didn't narrow down, use scope 'all'. 'first season' means season:1.\n"
         "- Never claim something was added unless propose returned that it was. After adding, just say so in "
         "a few words: the poster already shows live progress. Don't invent percentages or commands; the "
-        "bot's commands are /movie, /series, /trending, /downloads, /language, /help.\n"
+        "bot's commands are /movie, /series, /video, /trending, /downloads, /language, /help.\n"
         "- Use progress when asked how downloads are going; delete only when asked to delete.\n"
         "- When asked what's popular, for recommendations, ideas or what to watch, call trending (don't "
         "suggest titles yourself). When the user then names a title, search and propose it.\n"
-        "- If a request is not about getting, checking or deleting movies/series, say briefly what you can do.\n"
+        "- When the user gives a link to a video (YouTube, TikTok, Instagram, X, Reddit...), call download_video "
+        "with it; it arrives in the chat by itself, so don't describe it.\n"
+        "- If a request is not about getting, checking or deleting movies/series or a video link, say briefly "
+        "what you can do.\n"
         "- You can also change the user's languages (set_language) and, for admins, manage users (users).\n"
         f"- Movie languages: {', '.join(f'{c} ({languages.name_of(c)})' for c in languages.configured())}. "
         f"Interface languages: {', '.join(f'{c} ({label_of(c)})' for c in languages.interface_languages())}.\n"
@@ -272,6 +282,10 @@ class Agent:
             from bot.commands.language import send_language_picker
             await send_language_picker(msg, user.id, "choose_language_first")
             return
+        from bot.services.video import only_a_link, send_video
+        if url := only_a_link(msg.text):  # just a link: download it, no AI call
+            await send_video(context.bot, msg.chat.id, url)
+            return
         s = _session(user.id)
         async with s.lock:
             if s.pending:
@@ -325,9 +339,9 @@ class Agent:
                 if result is None:  # a proposal: wait for the user
                     return
                 s.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
-            if getattr(s, "quiet", False):
-                s.quiet = False
-                s.messages.append({"role": "assistant", "content": "(Sent the movie browser button.)"})
+            if getattr(s, "quiet", None):
+                note, s.quiet = s.quiet, None
+                s.messages.append({"role": "assistant", "content": note})
                 return
             try:
                 await tg.send_chat_action(chat_id, "typing")
@@ -377,7 +391,7 @@ class Agent:
                 await tg.send_message(chat_id, translate("webapp_popular_here"), reply_markup=InlineKeyboardMarkup(
                     [[InlineKeyboardButton(translate("webapp_open"),
                                            web_app=WebAppInfo(url=f"{settings.webapp_url.rstrip('/')}/?tab={tab}"))]]))
-                s.quiet = True  # the button says it all: no extra model reply
+                s.quiet = "(Sent the movie browser button.)"  # the button says it all: no extra model reply
                 return ("The user got a button that opens the movie browser with popular movies. If they then "
                         "name a title, search and propose it.")
             if name == "trending":
@@ -389,6 +403,15 @@ class Agent:
                     s.results[ref] = ("movie", r)
                     out.append(_compact("movie", r, ref))
                 return json.dumps(out or "Nothing found.", ensure_ascii=False)
+            if name == "download_video":
+                from bot.services.video import find_url, send_video
+                url = find_url(args.get("url", ""))
+                if not url:
+                    return "Error: give the full http(s) link."
+                result = await send_video(tg, chat_id, url)
+                if result.startswith("Done"):
+                    s.quiet = "(Sent the video.)"  # the video says it all: no extra model reply
+                return result
             if name == "progress":
                 return await asyncio.to_thread(downloads_text, self.bot, user.id)
             if name == "set_language":

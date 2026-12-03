@@ -5,3 +5,4 @@ apscheduler>=3.10.1,<4.0
 pyyaml
 arrow
 aiohttp>=3.9,<4.0
+yt-dlp[default]

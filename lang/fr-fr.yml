@@ -134,3 +134,8 @@ webapp_popular_here: "🔥 Films populaires, avec affiches et détails :"
 progress_not_found: "😕 {title} : introuvable sur les trackers pour l'instant. La recherche continue ; il sera téléchargé dès qu'une version apparaît."
 webapp_not_found: "Introuvable sur les trackers pour l'instant. La recherche continue ; il sera téléchargé dès qu'une version apparaît."
 webapp_searching: Recherche…
+help_video: "Utilisez {commands} pour recevoir ici une vidéo YouTube, TikTok, Instagram (et plus), ou envoyez simplement le lien."
+video_usage: "Envoyez /video avec un lien, ex. /video https://www.tiktok.com/@user/video/123"
+video_downloading: "⬇️ Téléchargement de la vidéo…"
+video_too_big: "😕 Cette vidéo est trop lourde pour Telegram (plus de 50 Mo même en basse qualité)."
+video_failed: "😕 Impossible de télécharger cette vidéo. Elle est peut-être privée, supprimée ou le site n'est pas pris en charge."

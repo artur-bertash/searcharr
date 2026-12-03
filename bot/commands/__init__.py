@@ -16,6 +16,7 @@ from bot.commands.users import users_command
 from bot.commands.language import language_command
 from bot.commands.downloads import downloads_command
 from bot.commands.trending import trending_command
+from bot.commands.video import video_command
 
 
 def register_commands(application, bot):
@@ -85,3 +86,10 @@ def register_commands(application, bot):
                 CommandHandler(cmd, lambda update, context: trending_command(update, context, bot))
             )
 
+
+    # Fork: a video from a link (YouTube, TikTok, Instagram...) sent into the chat
+    for cmd in getattr(settings, "searcharr_video_command_aliases", ["video", "v"]):
+        logger.debug(f"Registering [/{cmd}] as a video command")
+        application.add_handler(
+            CommandHandler(cmd, lambda update, context: video_command(update, context, bot))
+        )

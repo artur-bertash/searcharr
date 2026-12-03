@@ -136,3 +136,8 @@ webapp_popular_here: "🔥 Popular movies, with posters and details:"
 progress_not_found: "😕 {title}: not found on the trackers yet. It keeps looking and downloads it if a release appears."
 webapp_not_found: "Not found on the trackers yet. It keeps looking and downloads it if a release appears."
 webapp_searching: Searching…
+help_video: "Use {commands} to get a YouTube, TikTok, Instagram (and more) video here, or just send the link."
+video_usage: "Send /video with a link, e.g. /video https://www.tiktok.com/@user/video/123"
+video_downloading: "⬇️ Downloading the video…"
+video_too_big: "😕 This video is too big for Telegram (over 50 MB even in low quality)."
+video_failed: "😕 Couldn't download this video. The link may be private, deleted, or not supported."

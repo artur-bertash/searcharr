@@ -70,6 +70,10 @@ async def help_command(update, context, bot):
             )
         )
     
+    # Fork: videos from links
+    help_text.append(translate("help_video", commands=" OR ".join(
+        f"`/{c} <link>`" for c in getattr(settings, "searcharr_video_command_aliases", ["video", "v"]))))
+
     # Add admin help if the user is an admin
     if auth_level == 2:
         help_text.append(
