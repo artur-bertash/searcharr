@@ -71,6 +71,12 @@ agent_base_url = "https://api.groq.com/openai/v1"
 agent_api_key = ""
 agent_model = "qwen/qwen3.8-27b"
 agent_models = ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"]  # tried in order; a model out of its daily allowance is skipped
+# Optional: several AI services, tried in order; one that is down or out of allowance hands over
+# to the next (e.g. Groq, then DeepInfra). When set, it replaces the three settings above.
+# agent_endpoints = [
+#     {"base_url": "https://api.groq.com/openai/v1", "api_key": "", "models": ["qwen/qwen3.8-27b"]},
+#     {"base_url": "https://api.deepinfra.com/v1/openai", "api_key": "", "models": ["openai/gpt-oss-120b"]},
+# ]
 agent_daily_limit = 40  # messages per user per day (admins: no limit)
 
 tmdb_api_key = ""  # Fork: TMDB v3 API key for /trending (and the agent's "what's popular?")

@@ -93,7 +93,7 @@ TOOLS = [
 
 
 def enabled():
-    return bool(getattr(settings, "agent_enabled", False) and getattr(settings, "agent_api_key", ""))
+    return bool(getattr(settings, "agent_enabled", False) and _endpoints())
 
 
 class Session:
@@ -171,15 +171,39 @@ def _wait_s(headers):
     return total or 10.0
 
 
-def _models():
-    """The models to try, in order (settings.agent_models, else agent_model)."""
-    return list(getattr(settings, "agent_models", None) or [settings.agent_model])
+def _endpoints():
+    """The AI services to try, in order: settings.agent_endpoints ({base_url, api_key, models}),
+    else the single agent_base_url / agent_api_key / agent_models."""
+    eps = [e for e in (getattr(settings, "agent_endpoints", None) or []) if e.get("api_key")]
+    if eps:
+        return eps
+    key = getattr(settings, "agent_api_key", "")
+    models = list(getattr(settings, "agent_models", None) or [getattr(settings, "agent_model", "")])
+    return [{"base_url": settings.agent_base_url, "api_key": key, "models": models}] if key else []
 
 
 def _chat(messages):
     """One model call (blocking; run it in a thread). A per-minute limit is waited out; a model
-    whose daily allowance is used up is skipped for the next one."""
-    for model in _models():
+    whose daily allowance is used up is skipped for the next one. A service that fails (down,
+    or every model out of allowance) hands over to the next service, the fallback."""
+    eps = _endpoints()
+    for n, ep in enumerate(eps):
+        last = n == len(eps) - 1
+        try:
+            return _chat_on(ep, messages, waits=3 if last else 1)
+        except RuntimeError:
+            if last:
+                raise
+            logger.warning(f"{ep['base_url']}: rate limited; falling back to the next service")
+        except requests.RequestException as e:
+            if last:
+                raise
+            logger.warning(f"{ep['base_url']}: {e}; falling back to the next service")
+    raise RuntimeError("rate_limited")
+
+
+def _chat_on(ep, messages, waits):
+    for model in ep["models"]:
         body = {"model": model, "messages": messages, "tools": TOOLS, "temperature": 0.2,
                 "max_completion_tokens": 800}
         # Groq counts a reasoning model's thinking against its daily tokens: think little.
@@ -187,10 +211,10 @@ def _chat(messages):
             body["reasoning_effort"] = "low"
         elif "qwen3" in model:
             body["reasoning_effort"] = "none"
-        for attempt in range(3):
+        for attempt in range(waits):
             r = requests.post(
-                f"{settings.agent_base_url.rstrip('/')}/chat/completions",
-                headers={"Authorization": f"Bearer {settings.agent_api_key}", "User-Agent": "searcharr-fork/1.0"},
+                f"{ep['base_url'].rstrip('/')}/chat/completions",
+                headers={"Authorization": f"Bearer {ep['api_key']}", "User-Agent": "searcharr-fork/1.0"},
                 json=body, timeout=60)
             if r.status_code != 429:
                 r.raise_for_status()
@@ -199,6 +223,8 @@ def _chat(messages):
                 return data["choices"][0]["message"]
             if "per day" in r.text:
                 logger.warning(f"{model}: daily allowance used up; trying the next model")
+                break
+            if attempt == waits - 1:
                 break
             wait = min(_wait_s(r.headers), 20.0)
             logger.info(f"{model}: rate limited; waiting {wait:.1f}s: {r.text[:200]}")
