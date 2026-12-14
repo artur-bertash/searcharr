@@ -154,9 +154,9 @@ def _system(user_id):
         "suggest titles yourself). When the user then names a title, search and propose it.\n"
         "- When the user gives a link to a video (YouTube, TikTok, Instagram, X, Reddit...), call download_video "
         "with it; it arrives in the chat by itself, so don't describe it.\n"
-        + ("- When the user reports a bug or something not working, or asks a technical question about "
-           "the server or the app, call fix_with_claude with their full report (Claude Code answers in "
-           "the chat itself; don't try to fix it yourself).\n" if authenticated(user_id) == 2 else "") +
+        "- When the user reports a bug or something not working, or asks a technical question about "
+        "the server or the app, call fix_with_claude with their full report (Claude Code answers in "
+        "the chat itself; don't try to fix it yourself).\n"
         "- If a request is none of these, say briefly what you can do (the list above).\n"
         "- You can also change the user's languages (set_language) and, for admins, manage users (users).\n"
         f"- Movie languages: {', '.join(f'{c} ({languages.name_of(c)})' for c in languages.configured())}. "
@@ -461,16 +461,22 @@ class Agent:
                     s.quiet = "(Sent the video.)"  # the video says it all: no extra model reply
                 return result
             if name == "fix_with_claude":
-                if authenticated(user.id) != 2:
-                    return "Not allowed: only admins can hand problems to Claude Code. Tell the user to ask an admin."
+                if not authenticated(user.id):
+                    return "Not allowed: the user must sign in to the bot first."
                 from bot.commands import claude_mode
+                from bot.commands.heal import term_button
+                button = term_button() if chat_id == user.id else None  # Mini Apps: private chats only
                 await claude_mode._post("/chat/reset", {"chat_id": chat_id})  # a fresh session per issue
                 status, data = await claude_mode._post(
                     "/chat", {"chat_id": chat_id, "text": args.get("issue", ""), "user": claude_mode._who(user)})
                 if status == 202:
-                    await tg.send_message(chat_id, "🧠 Claude Code is on it; it will reply here.")
+                    await tg.send_message(
+                        chat_id, "🧠 Claude Code is on it; it will reply here. You can also open a session yourself:"
+                        if button else "🧠 Claude Code is on it; it will reply here.", reply_markup=button)
                     s.quiet = "(Handed the issue to Claude Code.)"
                     return "Handed to Claude Code; it answers in the chat by itself."
+                if button:
+                    await tg.send_message(chat_id, "You can open a Claude Code session yourself:", reply_markup=button)
                 if status == 409:
                     return f"Claude Code is busy: {data.get('busy')}. Tell the user to try again shortly."
                 return "Claude Code is unreachable right now. Tell the user."

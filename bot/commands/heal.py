@@ -117,15 +117,26 @@ async def healstop_command(update, context, bot):
         await update.message.reply_text(f"⚠️ The healer answered {status}.")
 
 
-async def term_command(update, context, bot):
-    """A button that opens Claude Code's terminal on the server as a Mini App (TERM_URL)."""
-    if not await _admin(update):
-        return
+def term_button():
+    """The button that opens Claude Code's terminal (a Mini App at TERM_URL), or None if not set."""
     from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
     url = os.environ.get("TERM_URL", "")
     if not url.startswith("https://"):
+        return None
+    return InlineKeyboardMarkup([[InlineKeyboardButton("🖥 Open Claude Code", web_app=WebAppInfo(url=url))]])
+
+
+async def term_command(update, context, bot):
+    """Claude Code's terminal, for everyone signed in to the bot."""
+    if not authenticated(update.message.from_user.id):
+        await _admin(update)  # replies how to sign in
+        return
+    button = term_button()
+    if button is None:
         await update.message.reply_text("⚠️ The terminal's address (TERM_URL) is not set.")
         return
+    if update.effective_chat.type != "private":
+        await update.message.reply_text("Send /term in a private chat with me.")
+        return
     await update.message.reply_text(
-        "🖥 Claude Code on the server. Sessions keep running after you close it.",
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Open Claude Code", web_app=WebAppInfo(url=url))]]))
+        "🖥 Claude Code on the server. Sessions keep running after you close it.", reply_markup=button)
