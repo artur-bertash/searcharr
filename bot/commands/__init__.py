@@ -18,6 +18,7 @@ from bot.commands.downloads import downloads_command
 from bot.commands.trending import trending_command
 from bot.commands.video import video_command
 from bot.commands.heal import heal_command, healstatus_command, healstop_command
+from bot.commands import claude_mode
 
 
 def register_commands(application, bot):
@@ -100,3 +101,7 @@ def register_commands(application, bot):
         application.add_handler(
             CommandHandler(cmd, lambda update, context, fn=fn: fn(update, context, bot))
         )
+
+    # Fork: Claude Code mode (admins). Registered here, before the AI agent's text handler and
+    # the generic callback handler, so a chat in the mode and the cc^enter button win.
+    claude_mode.register(application, bot)

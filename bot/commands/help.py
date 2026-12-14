@@ -86,7 +86,8 @@ async def help_command(update, context, bot):
         )
         # Fork: the VPS healer agent
         help_text.append("Healer: `/heal <what to do>` (empty = check everything), "
-                         "`/healstatus`, `/healstop`.")
+                         "`/healstatus`, `/healstop`. "
+                         "Claude Code: `/claude [text]` (then just type), `/new` fresh session, `/exit` leave.")
     
     # Format and send the help message
     if help_text:

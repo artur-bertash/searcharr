@@ -16,7 +16,10 @@ APP_LANGUAGES = {None: "en-us", "en": "en-us", "uk": "uk-ua", "fr": "fr-fr"}
 # admins' own chats also list these (the healer agent on the VPS)
 ADMIN_COMMANDS = [("heal", "Healer: check and fix the server (or /heal <task>)"),
                   ("healstatus", "Healer: what it is doing"),
-                  ("healstop", "Healer: stop the current task")]
+                  ("healstop", "Healer: stop the current task"),
+                  ("claude", "Claude Code mode: chat with Claude Code on the server"),
+                  ("new", "Claude Code: fresh session"),
+                  ("exit", "Claude Code: leave the mode")]
 
 
 async def set_menu(bot, application):
