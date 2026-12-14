@@ -17,7 +17,7 @@ from bot.commands.language import language_command
 from bot.commands.downloads import downloads_command
 from bot.commands.trending import trending_command
 from bot.commands.video import video_command
-from bot.commands.heal import heal_command, healstatus_command, healstop_command
+from bot.commands.heal import heal_command, healstatus_command, healstop_command, term_command
 from bot.commands import claude_mode
 
 
@@ -97,7 +97,8 @@ def register_commands(application, bot):
         )
 
     # Fork: admin control of the VPS healer agent
-    for cmd, fn in (("heal", heal_command), ("healstatus", healstatus_command), ("healstop", healstop_command)):
+    for cmd, fn in (("heal", heal_command), ("healstatus", healstatus_command), ("healstop", healstop_command),
+                    ("term", term_command)):
         application.add_handler(
             CommandHandler(cmd, lambda update, context, fn=fn: fn(update, context, bot))
         )

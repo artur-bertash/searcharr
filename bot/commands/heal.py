@@ -115,3 +115,17 @@ async def healstop_command(update, context, bot):
         await update.message.reply_text("Nothing to stop: the healer is idle.")
     else:
         await update.message.reply_text(f"⚠️ The healer answered {status}.")
+
+
+async def term_command(update, context, bot):
+    """A button that opens Claude Code's terminal on the server as a Mini App (TERM_URL)."""
+    if not await _admin(update):
+        return
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+    url = os.environ.get("TERM_URL", "")
+    if not url.startswith("https://"):
+        await update.message.reply_text("⚠️ The terminal's address (TERM_URL) is not set.")
+        return
+    await update.message.reply_text(
+        "🖥 Claude Code on the server. Sessions keep running after you close it.",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Open Claude Code", web_app=WebAppInfo(url=url))]]))
