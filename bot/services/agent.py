@@ -465,18 +465,19 @@ class Agent:
                     return "Not allowed: the user must sign in to the bot first."
                 from bot.commands import claude_mode
                 from bot.commands.heal import term_button
-                button = term_button() if chat_id == user.id else None  # Mini Apps: private chats only
-                await claude_mode._post("/chat/reset", {"chat_id": chat_id})  # a fresh session per issue
-                status, data = await claude_mode._post(
-                    "/chat", {"chat_id": chat_id, "text": args.get("issue", ""), "user": claude_mode._who(user)})
+                # A fresh session per issue; the healer posts its progress and answer itself.
+                status, data = await claude_mode._post("/chat", {
+                    "chat_id": chat_id, "text": args.get("issue", ""), "user": claude_mode._who(user),
+                    "fresh": True})
                 if status == 202:
-                    await tg.send_message(
-                        chat_id, "🧠 Claude Code is on it; it will reply here. You can also open a session yourself:"
-                        if button else "🧠 Claude Code is on it; it will reply here.", reply_markup=button)
+                    if data.get("queued"):
+                        await tg.send_message(chat_id, "⏳ Claude Code is finishing something else in this "
+                                                       "chat; yours is next.")
                     s.quiet = "(Handed the issue to Claude Code.)"
                     return "Handed to Claude Code; it answers in the chat by itself."
+                button = term_button() if chat_id == user.id else None  # Mini Apps: private chats only
                 if button:
-                    await tg.send_message(chat_id, "You can open a Claude Code session yourself:", reply_markup=button)
+                    await tg.send_message(chat_id, "You can open Claude Code yourself:", reply_markup=button)
                 if status == 409:
                     return f"Claude Code is busy: {data.get('busy')}. Tell the user to try again shortly."
                 return "Claude Code is unreachable right now. Tell the user."

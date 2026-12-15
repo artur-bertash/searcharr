@@ -69,6 +69,8 @@ async def _send(bot, chat_id, user, text):
     """Hand text to the healer's Claude Code session; reply only when it is not accepted."""
     status, data = await _post("/chat", {"chat_id": chat_id, "text": text, "user": _who(user)})
     if status == 202:
+        if data.get("queued"):
+            await bot.send_message(chat_id, "⏳ Claude Code is still on your last message; this one is next.")
         return
     if status is None:
         msg = UNREACHABLE

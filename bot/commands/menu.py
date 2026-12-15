@@ -14,7 +14,7 @@ logger = set_up_logger("menu")
 COMMANDS = ["language", "movie", "series", "video", "trending", "downloads", "start", "help"]
 APP_LANGUAGES = {None: "en-us", "en": "en-us", "uk": "uk-ua", "fr": "fr-fr"}
 # admins' own chats also list these (the healer agent on the VPS)
-ADMIN_COMMANDS = [("term", "Claude Code terminal on the server"),
+ADMIN_COMMANDS = [("term", "Claude Code on the server"),
                   ("heal", "Healer: check and fix the server (or /heal <task>)"),
                   ("healstatus", "Healer: what it is doing"),
                   ("healstop", "Healer: stop the current task"),
