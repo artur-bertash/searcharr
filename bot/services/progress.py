@@ -18,6 +18,7 @@ from bot.utils.text import translate
 
 logger = set_up_logger("progress")
 CHECK_EVERY_S = 30
+HEARTBEAT = "data/progress.heartbeat"  # touched every cycle; the server's healer checks its age
 
 
 def _left(timeleft):
@@ -253,6 +254,11 @@ async def watch(application, bot):
     """Keeps every open request's message up to date."""
     while True:
         await asyncio.sleep(CHECK_EVERY_S)
+        try:
+            with open(HEARTBEAT, "w") as f:
+                f.write(str(int(time.time())))
+        except OSError as e:
+            logger.warning(f"Could not write the heartbeat: {e}")
         try:
             reqs = tracking.open_requests()
         except Exception as e:
