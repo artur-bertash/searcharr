@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timezone
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.error import BadRequest
+from telegram.error import BadRequest, TelegramError
 
 from bot.utils import tracking, languages
 from bot.utils.log import set_up_logger
@@ -145,6 +145,9 @@ async def update_card(tg_bot, bot, req_id):
         except BadRequest as e:
             if "not modified" not in str(e).lower():
                 logger.warning(f"Could not update the message of request {req_id}: {e}")
+        except TelegramError as e:  # network trouble: try again on the next check
+            logger.warning(f"Could not reach Telegram for request {req_id}: {e}")
+            return state
         tracking.update(req_id, last_text=text)
     try:
         if done and not req["done"]:
@@ -231,6 +234,16 @@ async def watch(application, bot):
     """Keeps every open request's message up to date."""
     while True:
         await asyncio.sleep(CHECK_EVERY_S)
-        for req in tracking.open_requests():
-            languages.use_ui_of(req["user_id"])
-            await update_card(application.bot, bot, req["id"])
+        try:
+            reqs = tracking.open_requests()
+        except Exception as e:
+            logger.error(f"Reading the open requests failed: {e}")
+            continue
+        for req in reqs:
+            # One failing request (or Telegram being unreachable) must never stop the loop:
+            # an exception here used to end it for good and every card froze.
+            try:
+                languages.use_ui_of(req["user_id"])
+                await update_card(application.bot, bot, req["id"])
+            except Exception as e:
+                logger.error(f"Progress update of request {req['id']} failed: {e}")
