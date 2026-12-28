@@ -5,6 +5,8 @@ ready in the library, or that nothing has been found yet.
 """
 import asyncio
 import time
+
+import requests
 from datetime import datetime, timezone
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
@@ -59,8 +61,22 @@ def _label(req):
     return req["title"]
 
 
+def _gone(e):
+    """The title was deleted from Radarr/Sonarr (by a user or the disk cleanup)."""
+    return isinstance(e, requests.HTTPError) and getattr(e.response, "status_code", None) == 404
+
+
 def status(bot, req):
-    """("done" | "downloading" | "searching", the line /downloads shows)."""
+    """("done" | "downloading" | "searching" | "deleted", the line /downloads shows)."""
+    try:
+        return _status(bot, req)
+    except Exception as e:
+        if _gone(e):
+            return "deleted", translate("deleted", title=_label(req))
+        raise
+
+
+def _status(bot, req):
     if req["kind"] == "movie":
         radarr = bot.service("radarr", req["lang"])
         if radarr.get_movie(req["arr_id"]).get("hasFile"):
@@ -109,7 +125,7 @@ def downloads_text(bot, user_id):
             state, line = status(bot, req)
             if state == "searching" and req["not_found_told"]:
                 line = translate("progress_not_found", title=_label(req))
-            if state == "done" and not req["done"]:
+            if state in ("done", "deleted") and not req["done"]:
                 tracking.update(req["id"], done=1)
         except Exception as e:
             logger.error(f"Progress of request {req['id']} failed: {e}")
@@ -134,6 +150,9 @@ async def update_card(tg_bot, bot, req_id):
     except Exception as e:
         logger.error(f"Progress check of request {req_id} failed: {e}")
         return None
+    if state == "deleted":  # nothing left to follow; the card keeps its last text
+        tracking.update(req_id, done=1)
+        return state
     if state == "searching" and req["not_found_told"]:
         line = translate("progress_not_found", title=_label(req))
     done = state == "done"
