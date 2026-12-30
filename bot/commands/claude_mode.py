@@ -1,8 +1,8 @@
 """
 Searcharr (fork)
-Claude Code mode (admins only): while a chat is in it, every plain text message goes to the
-healer's persistent Claude Code session for that chat (POST /chat); the healer answers in the
-chat itself, with the bot token. /claude [text] enters, /new starts a fresh session, /exit leaves.
+Claude Code mode (admins only): while a chat is in it, every plain text message (except a bare
+link, which the bot downloads) goes to the healer's persistent Claude Code session for that chat
+(POST /chat); the healer answers in the chat itself, with the bot token. /claude [text] enters, /new starts a fresh session, /exit leaves.
 The healer's problem messages carry a button (callback_data "cc^enter") that enters the mode too.
 """
 import asyncio
@@ -11,6 +11,7 @@ import requests
 from telegram.ext import CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
 from bot.commands.heal import _admin, _call, _url
+from bot.services.video import only_a_link
 from bot.utils.auth import authenticated
 from bot.utils.database import execute_insert, execute_query
 from bot.utils.log import set_up_logger
@@ -49,7 +50,9 @@ def _leave(chat_id):
 
 class _InMode(filters.MessageFilter):
     def filter(self, message):
-        return message.chat_id is not None and in_mode(message.chat_id)
+        # A bare video link is still downloaded by the bot, as outside the mode.
+        return (message.chat_id is not None and in_mode(message.chat_id)
+                and not only_a_link(message.text))
 
 
 async def _post(path, body):
